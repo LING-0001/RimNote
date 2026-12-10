@@ -493,6 +493,22 @@
   opacity: 1;
 }
 
+.ss-site .ss-footer-links > a.ss-macpip-badge {
+  opacity: 0.9;
+  transition: opacity var(--duration-quick) var(--ease-smooth-out);
+}
+
+.ss-site .ss-footer-links > a.ss-macpip-badge:hover {
+  opacity: 1;
+}
+
+.ss-macpip-badge img {
+  display: block;
+  height: 36px;
+  width: auto;
+  max-width: 100%;
+}
+
 /* Floating Back-to-Top */
 .ss-top-btn {
   position: fixed;

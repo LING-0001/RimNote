@@ -71,6 +71,9 @@ export default function SnapshotSite({locale}:{locale:Locale}){
      <span>LingLingLab</span>
      <span className="ss-ext-arrow" aria-hidden="true">↗</span>
     </a>
+    <a className="ss-macpip-badge" href="https://macpip.com/apps/rimnote?ref=badge" target="_blank" rel="noopener">
+     <img src="https://macpip.com/badge-dark.svg" width="190" height="52" alt="Listed on MacPip" loading="lazy"/>
+    </a>
    </nav>
   </footer>
   {showTop && <button type="button" className="ss-top-btn is-visible" aria-label={t.top} onClick={()=>{window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});document.getElementById('snapshot-brand')?.focus({preventScroll:true})}}>↑</button>}
