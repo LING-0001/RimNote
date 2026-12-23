@@ -13,7 +13,7 @@ test('six localized privacy pages match the bundled policy and fit desktop and m
       await expect(page.locator('main section')).toHaveCount(copy.sections.length);
       await expect(page.locator('main')).toContainText('e1347605313@gmail.com');
       expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
-      await expect(page.getByRole('link', {name: copy.back})).toHaveAttribute('href', `/${locale}/`);
+      await expect(page.getByRole('link', {name: copy.back}).first()).toHaveAttribute('href', `/${locale}/`);
       if (locale === 'zh-Hans') await page.screenshot({path: path.resolve(__dirname, `../../../artifacts/qa/mac-app-store/privacy-${width}.png`), fullPage: true});
     }
   }

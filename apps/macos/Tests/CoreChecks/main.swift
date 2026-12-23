@@ -9,7 +9,7 @@ final class StoreChecks {
         expectEqual(try String(contentsOf:item.fileURL,encoding:.utf8),"你好\nFull text")
         for i in 0..<25 {try store.addText("Note \(i)",display:i%2==0 ? "A":"B")}
         expectEqual(store.items.count,26)
-        store.remove(id:item.id);expectTrue(FileManager.default.fileExists(atPath:item.fileURL.path))
+        try store.remove(id:item.id);expectTrue(FileManager.default.fileExists(atPath:item.fileURL.path))
         expectThrows(try store.item(id:item.id))
         expectThrows(try store.addText(String(repeating:"界",count:22000),display:"A"))
         expectThrows(try store.addText("  \n",display:"A"))
@@ -29,9 +29,62 @@ final class StoreChecks {
         expectEqual(store.items.count,30);expectEqual(store.items.first?.text,"Note 0")
         expectThrows(try store.item(id:first.id))
         expectTrue(FileManager.default.fileExists(atPath:first.fileURL.path))
-        let exports=store.items.map{$0.fileURL};store.clear();expectTrue(store.items.isEmpty)
+        let exports=store.items.map{$0.fileURL};try store.clear();expectTrue(store.items.isEmpty)
         expectTrue(exports.allSatisfy{FileManager.default.fileExists(atPath:$0.path)})
         store.cleanup();expectFalse(FileManager.default.fileExists(atPath:first.fileURL.path))
+    }
+    func testRetentionAcrossLaunches() throws {
+        let directory = root()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let preferences = PreferencesStore(url: directory.appendingPathComponent("preferences.json"))
+        let sessions = directory.appendingPathComponent("Sessions", isDirectory: true)
+        let temporary = try SessionStore(root: sessions, retainNotes: preferences.value.retainNotes)
+        try temporary.addText("Temporary")
+        let store = try SessionStore(root: sessions)
+        expectTrue(store.items.isEmpty)
+
+        let evicted = try store.addText("Oldest")
+        let text = try store.addText("Text before enabling")
+        let png = Data([137, 80, 78, 71, 13, 10, 26, 10, 0])
+        let image = try store.addPNG(png, title: "Screenshot", width: 1280, height: 720)
+        var enabled = preferences.value
+        enabled.retainNotes = true
+        try store.configureRetention(true) { try preferences.save(enabled) }
+        let afterToggle = try SessionStore(root: sessions, retainNotes: PreferencesStore(url: preferences.url).value.retainNotes)
+        expectEqual(afterToggle.items.map(\.id), [evicted.id, text.id, image.id])
+
+        let removed = try afterToggle.addText("Delete before exit")
+        try afterToggle.remove(id: removed.id)
+        expectTrue(FileManager.default.fileExists(atPath: removed.fileURL.path))
+        try afterToggle.updateText(id: text.id, text: "Edited\n你好")
+        for i in 0..<28 { try afterToggle.addText("Later note \(i)") }
+
+        // Restart without calling cleanup, as after an unexpected termination.
+        let reopened = try SessionStore(root: sessions, retainNotes: true)
+        expectEqual(reopened.items.count, 30)
+        expectEqual(Array(reopened.items.prefix(2)).map(\.id), [text.id, image.id])
+        expectEqual(try reopened.item(id: text.id).text, "Edited\n你好")
+        expectEqual(try reopened.item(id: image.id).width, 1280)
+        expectEqual(try Data(contentsOf: reopened.item(id: image.id).fileURL), png)
+        expectThrows(try reopened.item(id: removed.id))
+        expectThrows(try reopened.item(id: evicted.id))
+        expectFalse(FileManager.default.fileExists(atPath: removed.fileURL.path))
+        try FileManager.default.removeItem(at: image.fileURL)
+
+        reopened.cleanup()
+        let missingImage = try SessionStore(root: sessions, retainNotes: true)
+        expectEqual(missingImage.items.count, 29)
+        try missingImage.clear()
+        let cleared = try SessionStore(root: sessions, retainNotes: true)
+        expectTrue(cleared.items.isEmpty)
+        let last = try cleared.addText("Discard on exit")
+        let disabled = AppPreferences()
+        try cleared.configureRetention(false) { try preferences.save(disabled) }
+        expectTrue(FileManager.default.fileExists(atPath: last.fileURL.path))
+        cleared.cleanup()
+        let disabledSession = try SessionStore(root: sessions, retainNotes: PreferencesStore(url: preferences.url).value.retainNotes)
+        expectTrue(disabledSession.items.isEmpty)
+        expectFalse(FileManager.default.fileExists(atPath: last.fileURL.path))
     }
     func testPreferencesPersistAndRejectConflicts() throws {
         let directory=root();defer{try? FileManager.default.removeItem(at:directory)}
@@ -49,9 +102,13 @@ final class StoreChecks {
         try migrated.save(migrated.value)
         let saved=try String(contentsOf:url,encoding:.utf8);expectFalse(saved.contains("captureShortcut"));expectFalse(saved.contains("collectScreenshots"));expectTrue(saved.contains("openShortcut"))
         expectFalse(migrated.value.launchAtLogin);expectTrue(migrated.value.showInDock)
+        expectFalse(migrated.value.retainNotes)
+        expectEqual(migrated.value.noteFontSize, .standard)
         var toggles=migrated.value;toggles.launchAtLogin=true;toggles.showInDock=false
+        toggles.noteFontSize = .small
         try store.save(toggles);let reloaded=PreferencesStore(url:url).value
         expectTrue(reloaded.launchAtLogin);expectFalse(reloaded.showInDock)
+        expectEqual(reloaded.noteFontSize, .small)
     }
     func testDeduplicationReadableNamesEditAndSemVer() throws {
         let directory=root();defer{try? FileManager.default.removeItem(at:directory)}
@@ -87,6 +144,7 @@ func expectNoThrow<T>(_ action:@autoclosure () throws -> T) {do{_ = try action()
 let checks=StoreChecks()
 try checks.testTextRoundTripRemovalAndSessionCleanup();print("PASS: full text, removal and cleanup")
 try checks.testCapacityAndClearPreserveExports();print("PASS: 30-note capacity, oldest eviction, clear and export lifetime")
+try checks.testRetentionAcrossLaunches();print("PASS: opt-in restores image and edited text, preserves order and cap, and excludes removed and cleared notes")
 try checks.testCleanupDoesNotTouchUnownedFolders();print("PASS: original files and unowned directories preserved")
 try checks.testPreferencesPersistAndRejectConflicts();print("PASS: both shortcuts persist; legacy opening defaults migrate; duplicate, Copy and modifier-free shortcuts rejected")
 try checks.testDeduplicationReadableNamesEditAndSemVer();print("PASS: deduplication, readable filenames, in-place text edits and semver comparison")

@@ -8,6 +8,7 @@ namespace SnapSlot;
 public partial class App : Application
 {
     private Mutex? instance;
+    private RailWindow? rail;
     public static string SessionDirectory { get; private set; } = "";
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -15,15 +16,14 @@ public partial class App : Application
         bool smoke = e.Args.Length > 1 && e.Args[0] == "--smoke-test";
         instance = new Mutex(true, smoke ? @"Local\SnapSlot.SmokeTest" : @"Local\SnapSlot", out bool first);
         if (!first) { Shutdown(); return; }
-        var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SnapSlot", smoke ? "SmokeSessions" : "Sessions");
-        Directory.CreateDirectory(root);
-        // Only our own exact GUID session directories are eligible for cleanup.
-        foreach (var dir in Directory.GetDirectories(root))
-            if (Guid.TryParseExact(Path.GetFileName(dir), "N", out _))
-                try { Directory.Delete(dir, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-        SessionDirectory = Path.Combine(root, Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(SessionDirectory);
-        MainWindow = new RailWindow(smoke);
+        var appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SnapSlot");
+        var root = Path.Combine(appData, smoke ? "SmokeSessions" : "Sessions");
+        var preferences = smoke ? null : new PreferencesStore(Path.Combine(appData, "preferences.json"), !File.Exists(Path.Combine(appData, "image-intake-off")));
+        var session = new SessionStorage(root, preferences?.Value.RetainNotes == true);
+        SessionDirectory = session.DirectoryPath;
+        if (smoke) appData = Path.Combine(SessionDirectory, "Settings");
+        preferences ??= new PreferencesStore(Path.Combine(appData, "preferences.json"));
+        MainWindow = rail = new RailWindow(appData, preferences, session, smoke);
         MainWindow.Show();
         if (smoke)
         {
@@ -46,8 +46,7 @@ public partial class App : Application
     }
     protected override void OnExit(ExitEventArgs e)
     {
-        if (SessionDirectory.Length > 0)
-            try { Directory.Delete(SessionDirectory, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        rail?.CleanupSession();
         instance?.Dispose();
         base.OnExit(e);
     }

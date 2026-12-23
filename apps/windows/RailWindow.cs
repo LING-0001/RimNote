@@ -39,7 +39,9 @@ public sealed class RailWindow : Window
     private static readonly HashSet<string> DropTextExtensions = new(StringComparer.OrdinalIgnoreCase)
         { ".txt", ".md", ".markdown", ".json", ".csv", ".log", ".xml", ".yaml", ".yml", ".cs", ".ts", ".tsx", ".js", ".py", ".html", ".css" };
 
-    private readonly List<InboxItem> items = new();
+    private List<InboxItem> items = new();
+    private readonly SessionStorage session;
+    private readonly HashSet<Guid> restoredImages;
     private readonly Grid rootGrid = new();
     private readonly WebView web = new() { DefaultBackgroundColor = Drawing.Color.Transparent };
     private readonly Border dropOverlay = new() { Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)), Visibility = Visibility.Collapsed, AllowDrop = true };
@@ -56,7 +58,7 @@ public sealed class RailWindow : Window
     private (Window Window, WebView View)? spareFloat;
     private Task? spareFloatPreparation;
     private string settingsMode = "";
-    private PreferencesStore preferences = null!;
+    private readonly PreferencesStore preferences;
     private GlobalShortcuts shortcuts = null!;
     private readonly List<ShortcutChange> shortcutChanges = new();
     private bool recordingShortcut;
@@ -93,15 +95,17 @@ public sealed class RailWindow : Window
     private readonly Dictionary<string, Dictionary<string, string>> menuCopy;
     private string Label(string key) => menuCopy.TryGetValue(locale, out var values) && values.TryGetValue(key, out var translated) ? translated : key;
 
-    public RailWindow(bool testing = false)
+    internal RailWindow(string appData, PreferencesStore preferences, SessionStorage session, bool testing)
     {
         this.testing = testing;
         var asmVersion = Assembly.GetExecutingAssembly().GetName().Version;
         currentVersion = asmVersion is not null ? $"{asmVersion.Major}.{asmVersion.Minor}.{Math.Max(0, asmVersion.Build)}" : "1.1.5";
         menuCopy = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(File.ReadAllText(Path.Combine(uiRoot, "menus.json")))!;
-        appData = testing ? Path.Combine(App.SessionDirectory, "Settings") : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SnapSlot");
-        collectImages = !File.Exists(Path.Combine(appData, "image-intake-off"));
-        preferences = new PreferencesStore(Path.Combine(appData, "preferences.json"), collectImages);
+        this.appData = appData;
+        this.preferences = preferences;
+        this.session = session;
+        items = session.RestoredNotes.Select(note => InboxItem.Restore(note, session.DirectoryPath)).OfType<InboxItem>().ToList();
+        restoredImages = items.Where(item => item.Text is null).Select(item => item.Id).ToHashSet();
         collectImages = preferences.Value.CollectImages;
         var preferred = File.Exists(Path.Combine(appData, "locale.txt")) ? File.ReadAllText(Path.Combine(appData, "locale.txt")) : CultureInfo.CurrentUICulture.Name;
         locale = preferred.StartsWith("zh", StringComparison.OrdinalIgnoreCase)
@@ -196,6 +200,24 @@ public sealed class RailWindow : Window
         return item.Preview = InboxItem.EncodeImageDataUri(item.ExportPath, 560);
     }
 
+    private async Task LoadRestoredThumbnailsAsync(InboxItem[] restored, WebView view)
+    {
+        foreach (var item in restored)
+        {
+            if (disposed || !ready.Contains(view)) return;
+            if (!items.Contains(item)) continue;
+            try
+            {
+                var src = await Task.Run(() => InboxItem.EncodeImageDataUri(item.ExportPath, 560));
+                if (disposed || !ready.Contains(view)) return;
+                if (!items.Contains(item)) continue;
+                item.Preview = src;
+                Post(view, new { type = "thumbnail", id = item.Id.ToString(), src });
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException or ArgumentException) { }
+        }
+    }
+
     private async void SendFullPreviewAsync(InboxItem item, WebView target)
     {
         if (item.Text is not null) return;
@@ -216,6 +238,7 @@ public sealed class RailWindow : Window
             if (FindFloatByView(view) is not null || ReferenceEquals(spareFloat?.View, view)) continue;
             var known = sentItems.GetValueOrDefault(view) ?? new HashSet<Guid>();
             var visible = view == web ? items.ToArray() : Array.Empty<InboxItem>();
+            var restored = visible.Where(item => restoredImages.Remove(item.Id)).ToArray();
             var captures = visible.Select(item => new
             {
                 id = item.Id.ToString(),
@@ -224,7 +247,7 @@ public sealed class RailWindow : Window
                 width = item.Width,
                 height = item.Height,
                 text = known.Contains(item.Id) ? null : item.Text,
-                preview = !known.Contains(item.Id) && item.Text is null ? Preview(item) : null
+                preview = !known.Contains(item.Id) && item.Text is null && !restored.Contains(item) ? Preview(item) : null
             }).ToArray();
             Post(view, new
             {
@@ -242,6 +265,7 @@ public sealed class RailWindow : Window
                 version = currentVersion
             });
             sentItems[view] = visible.Select(item => item.Id).ToHashSet();
+            if (restored.Length > 0) _ = LoadRestoredThumbnailsAsync(restored, view);
         }
         SyncFloats();
     }
@@ -270,7 +294,8 @@ public sealed class RailWindow : Window
             locale,
             reducedMotion = !SystemParameters.ClientAreaAnimation,
             platform = "windows",
-            opacity = session.Opacity
+            opacity = session.Opacity,
+            noteFontSize = preferences.Value.NoteFontSize
         });
         if (item.Text is null) SendFullPreviewAsync(item, session.View);
     }
@@ -452,15 +477,23 @@ public sealed class RailWindow : Window
     private void ResizeFloat(Guid id, double delta)
     {
         if (!floats.TryGetValue(id, out var session)) return;
-        double factor = delta > 0 ? 1.08 : (1.0 / 1.08);
+        double factor = Math.Abs(delta) == 1.0 ? (delta > 0 ? 1.08 : (1.0 / 1.08)) : Math.Pow(1.01, Math.Clamp(delta, -24, 24));
         var win = session.Window;
         double cx = win.Left + win.Width / 2, cy = win.Top + win.Height / 2;
-        double newW = Math.Clamp(win.Width * factor, 180, 960);
-        double newH = Math.Clamp(win.Height * factor, 120, 720);
+        double newW = Math.Clamp(win.Width * factor, 200, 960);
+        double newH = Math.Clamp(win.Height * factor, 140, 760);
         win.Width = newW;
         win.Height = newH;
         win.Left = cx - newW / 2;
         win.Top = cy - newH / 2;
+    }
+
+    private void ResizeFloatBy(Guid id, double dx, double dy)
+    {
+        if (!floats.TryGetValue(id, out var session)) return;
+        var win = session.Window;
+        win.Width = Math.Clamp(win.Width + dx, 200, 960);
+        win.Height = Math.Clamp(win.Height + dy, 140, 760);
     }
 
     private void SetFloatOpacity(Guid id, double opacity)
@@ -579,8 +612,11 @@ public sealed class RailWindow : Window
                 {
                     var editItem = items.FirstOrDefault(item => item.Id == editId);
                     if (editItem is null) return;
-                    editItem.UpdateText(edited);
-                    items.RemoveAll(other => other.Id != editItem.Id && other.Kind == "text" && other.ContentHash == editItem.ContentHash);
+                    var updated = editItem;
+                    if (session.RetainsNotes) updated = editItem.EditRetainedText(edited);
+                    else editItem.UpdateText(edited);
+                    CommitItems(items.Select(item => item == editItem ? updated : item)
+                        .Where(item => item.Id == updated.Id || item.Kind != "text" || item.ContentHash != updated.ContentHash).ToList());
                     foreach (var known in sentItems.Values) known.Remove(editItem.Id);
                     State();
                 }
@@ -644,6 +680,12 @@ public sealed class RailWindow : Window
                 if (Guid.TryParse(Get("id"), out var resizeFloatId) && value.TryGetProperty("delta", out var deltaProp) && deltaProp.TryGetDouble(out var delta) && double.IsFinite(delta))
                     ResizeFloat(resizeFloatId, delta);
                 break;
+            case "resizeFloatBy":
+                if (Guid.TryParse(Get("id"), out var resizeById)
+                    && value.TryGetProperty("dx", out var dxProp) && dxProp.TryGetDouble(out var dx) && double.IsFinite(dx)
+                    && value.TryGetProperty("dy", out var dyProp) && dyProp.TryGetDouble(out var dy) && double.IsFinite(dy))
+                    ResizeFloatBy(resizeById, dx, dy);
+                break;
             case "setFloatOpacity":
                 if (Guid.TryParse(Get("id"), out var opacityFloatId) && value.TryGetProperty("opacity", out var opacityProp) && opacityProp.TryGetDouble(out var opacity) && double.IsFinite(opacity))
                     SetFloatOpacity(opacityFloatId, opacity);
@@ -682,7 +724,7 @@ public sealed class RailWindow : Window
             case "minimizePreferences": if (view == settingsWeb && settingsMode == "preferences") { FinishShortcutRecording(); settings!.WindowState = WindowState.Minimized; } break;
             case "resizePreferences":
                 if (view == settingsWeb && settingsMode == "preferences" && value.TryGetProperty("height", out var height) && height.TryGetDouble(out var h) && double.IsFinite(h))
-                    settings!.Height = Math.Clamp(h, 350, Math.Max(350, SystemParameters.WorkArea.Height - 40));
+                    settings!.Height = Math.Clamp(h, 220, Math.Max(350, SystemParameters.WorkArea.Height - 40));
                 break;
             case "setAppearance":
                 if (Get("value") is string look && new[] { "glass", "paper", "graphite" }.Contains(look))
@@ -703,7 +745,7 @@ public sealed class RailWindow : Window
                     State();
                 }
                 break;
-            case "clearNotes": items.Clear(); CloseAllFloats(); State(); break;
+            case "clearNotes": CommitItems(new()); CloseAllFloats(); State(); break;
             case "moveWindow":
                 if (view == settingsWeb && settingsMode == "preferences" && System.Windows.Input.Mouse.LeftButton == System.Windows.Input.MouseButtonState.Pressed) settings?.DragMove();
                 break;
@@ -714,7 +756,7 @@ public sealed class RailWindow : Window
                 if (!Guid.TryParse(Get("id"), out var id)) return;
                 var item = items.FirstOrDefault(note => note.Id == id);
                 if (item is null) return;
-                if (Get("type") == "remove") { previewing = false; Position(); CloseFloat(id); items.Remove(item); State(); }
+                if (Get("type") == "remove") { CommitItems(items.Where(note => note.Id != id).ToList()); previewing = false; Position(); CloseFloat(id); State(); }
                 else if (Get("type") == "copy") { Copy(item); Post(view, new { type = "copied", id = item.Id.ToString() }); }
                 else Drag(item);
                 break;
@@ -724,10 +766,17 @@ public sealed class RailWindow : Window
     private void Add(InboxItem item)
     {
         item.Display = screen.DeviceName;
-        items.RemoveAll(existing => existing.Kind == item.Kind && existing.ContentHash == item.ContentHash);
-        items.Add(item);
-        if (items.Count > 30) items.RemoveAt(0);
+        CommitItems(items.Where(existing => existing.Kind != item.Kind || existing.ContentHash != item.ContentHash)
+            .Append(item).TakeLast(SessionStorage.Capacity).ToList());
     }
+
+    private void CommitItems(List<InboxItem> next)
+    {
+        if (session.RetainsNotes) session.Save(next.Select(item => item.Saved()).ToArray());
+        items = next;
+    }
+
+    internal void CleanupSession() => session.Cleanup(items.Select(item => item.Saved()).ToArray());
 
     private void UpdateHitAreas(JsonElement surfaces)
     {
@@ -738,7 +787,7 @@ public sealed class RailWindow : Window
             var name = shape.GetProperty("id").GetString();
             bool control = (name == "__preview" && previewing)
                 || (name == "__composer" && composing)
-                || ((name == "__compose-trigger" || name == "__empty-wrap") && expanded);
+                || ((name == "__compose-trigger" || name == "__rim-pill" || name == "__action-dock") && expanded);
             if (!control && (!Guid.TryParse(name, out var id) || !items.Any(item => item.Id == id))) continue;
             double x = shape.GetProperty("x").GetDouble(), y = shape.GetProperty("y").GetDouble(), width = shape.GetProperty("width").GetDouble(), height = shape.GetProperty("height").GetDouble(), angle = shape.GetProperty("angle").GetDouble();
             if (new[] { x, y, width, height, angle }.All(double.IsFinite) && width > 0 && width <= Math.Min(800, ActualWidth) && height > 0 && height <= ActualHeight)
@@ -971,7 +1020,7 @@ public sealed class RailWindow : Window
             return Math.Abs(dx * Math.Cos(area.Angle) + dy * Math.Sin(area.Angle)) <= area.Width / 2 + 12
                 && Math.Abs(-dx * Math.Sin(area.Angle) + dy * Math.Cos(area.Angle)) <= area.Height / 2 + 12;
         })) return true;
-        return NotesGeometry.IsPointerWithinRail(point.X, point.Y, screen.Bounds.Left, screen.WorkingArea.Top, screen.Bounds.Width, (int)Math.Ceiling(230 * scale));
+        return NotesGeometry.IsPointerWithinRail(point.X, point.Y, screen.Bounds.Left, screen.WorkingArea.Top, screen.Bounds.Width, (int)Math.Ceiling(268 * scale));
     }
 
     private void ScheduleDismiss()
@@ -1100,7 +1149,12 @@ public sealed class RailWindow : Window
         var previous = preferences.Value;
         bool refresh = recordingShortcut || value.TextShortcut != previous.TextShortcut || value.OpenShortcut != previous.OpenShortcut;
         var resolution = refresh ? shortcuts.Resolve(value, editing) : new ShortcutResolution(value, Array.Empty<ShortcutChange>());
-        try { preferences.Save(resolution.Preferences); } catch { if (refresh) shortcuts.Apply(previous); throw; }
+        try
+        {
+            var saved = resolution.Preferences.RetainNotes != previous.RetainNotes ? items.Select(item => item.Saved()).ToArray() : Array.Empty<SavedNote>();
+            session.ConfigureRetention(resolution.Preferences.RetainNotes, saved, () => preferences.Save(resolution.Preferences));
+        }
+        catch { if (refresh) shortcuts.Apply(previous); throw; }
         recordingShortcut = false;
         shortcutChanges.RemoveAll(change => change.Target == editing || resolution.Changes.Any(next => next.Target == change.Target));
         shortcutChanges.AddRange(resolution.Changes);
@@ -1480,6 +1534,7 @@ public sealed class RailWindow : Window
         Check(expanded, "Pinned notes remain visible with Settings open and pointer outside");
         pinned = false;
         var prefs = preferences.Value;
+        await view.CoreWebView2.ExecuteScriptAsync("document.querySelectorAll('[role=tab]')[2]?.click()"); await Task.Delay(120);
         await view.CoreWebView2.ExecuteScriptAsync("document.querySelector('[data-shortcut-row=text] button').click()"); await Task.Delay(100);
         Check(recordingShortcut, "The text row starts native recording");
         await view.CoreWebView2.ExecuteScriptAsync("dispatchEvent(new KeyboardEvent('keydown',{code:'KeyY',key:'Y',ctrlKey:true,altKey:true,shiftKey:true,bubbles:true}));dispatchEvent(new KeyboardEvent('keyup',{code:'KeyY',key:'Y',ctrlKey:true,altKey:true,shiftKey:true,bubbles:true}))"); await Task.Delay(150);

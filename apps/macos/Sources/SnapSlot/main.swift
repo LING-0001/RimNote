@@ -50,13 +50,32 @@ func menuBarSymbol(size:NSSize,pinned:Bool) -> NSImage {
     let image=NSImage(size:size,flipped:true){_ in
         NSColor.black.setFill();NSColor.black.setStroke()
         NSGraphicsContext.saveGraphicsState()
+        let canvas:CGFloat=16
         let transform=NSAffineTransform()
-        transform.translateX(by:(size.width-17)/2,yBy:(size.height-15)/2)
-        transform.scaleX(by:17/18,yBy:15/16);transform.concat()
-        NSBezierPath(roundedRect:NSRect(x:1,y:1.2,width:16,height:1.4),xRadius:0.7,yRadius:0.7).fill()
-        let body=NSBezierPath(roundedRect:NSRect(x:4,y:4,width:10,height:8.5),xRadius:2,yRadius:2)
-        body.lineWidth=1.5;body.stroke()
-        NSBezierPath(ovalIn:NSRect(x:7.4,y:2.4,width:3.2,height:3.2)).fill()
+        transform.translateX(by:(size.width-canvas)/2,yBy:(size.height-canvas)/2)
+        transform.scaleX(by:canvas/20,yBy:canvas/20);transform.concat()
+        // Folded sticky-note buddy silhouette (Option 2) matching the obsidian App Icon
+        let note=NSBezierPath()
+        note.move(to:NSPoint(x:4.4,y:2.8))
+        note.line(to:NSPoint(x:15.6,y:2.8))
+        note.curve(to:NSPoint(x:17.6,y:4.8),controlPoint1:NSPoint(x:16.7,y:2.8),controlPoint2:NSPoint(x:17.6,y:3.7))
+        note.line(to:NSPoint(x:17.6,y:12.4))
+        note.line(to:NSPoint(x:12.6,y:17.4))
+        note.line(to:NSPoint(x:4.4,y:17.4))
+        note.curve(to:NSPoint(x:2.4,y:15.4),controlPoint1:NSPoint(x:3.3,y:17.4),controlPoint2:NSPoint(x:2.4,y:16.5))
+        note.line(to:NSPoint(x:2.4,y:4.8))
+        note.curve(to:NSPoint(x:4.4,y:2.8),controlPoint1:NSPoint(x:2.4,y:3.7),controlPoint2:NSPoint(x:3.3,y:2.8))
+        note.close()
+        note.lineWidth=1.75;note.lineJoinStyle = .round;note.lineCapStyle = .round;note.stroke()
+        let fold=NSBezierPath()
+        fold.move(to:NSPoint(x:12.5,y:17.1))
+        fold.line(to:NSPoint(x:12.5,y:13.8))
+        fold.curve(to:NSPoint(x:13.8,y:12.5),controlPoint1:NSPoint(x:12.5,y:13.1),controlPoint2:NSPoint(x:13.1,y:12.5))
+        fold.line(to:NSPoint(x:17.3,y:12.5))
+        fold.lineWidth=1.55;fold.lineJoinStyle = .round;fold.lineCapStyle = .round;fold.stroke()
+        // Two crisp vertical-oval buddy eyes
+        NSBezierPath(ovalIn:NSRect(x:6.65,y:7.8,width:2.15,height:3.0)).fill()
+        NSBezierPath(ovalIn:NSRect(x:11.2,y:7.8,width:2.15,height:3.0)).fill()
         NSGraphicsContext.restoreGraphicsState()
         if pinned {NSBezierPath(ovalIn:NSRect(x:size.width-4,y:size.height-3,width:3,height:3)).fill()}
         return true
@@ -66,7 +85,7 @@ func menuBarSymbol(size:NSSize,pinned:Bool) -> NSImage {
 }
 final class NativeWebView: WKWebView, NSDraggingSource {
     var onDragEnded: ((NSDragOperation) -> Void)?
-    var onPointerMoved: ((NSPoint?) -> Void)?
+    var onPointerMoved: ((NSPoint?) -> Void)? { didSet { updateTrackingAreas() } }
     private var hoverTracking: NSTrackingArea?
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
@@ -113,7 +132,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     var cardHitAreas: [(center:NSPoint,size:NSSize,angle:Double)] = []
     var arming = false
     var appearance = "glass"
-    var currentVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.5" }
+    var currentVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.6" }
     var allViews: [NativeWebView] { [web,settingsWeb,trayWeb].compactMap{$0} }
     var status: NSStatusItem?
     var statusSymbolPinned:Bool?
@@ -149,6 +168,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     var smokeStarted = false
     var previousApplication: NSRunningApplication?
     var restoredHandoff: URL?
+    var restoredImages: Set<String> = []
+    let thumbnailQueue = DispatchQueue(label: "app.snapslot.restored-thumbnails", qos: .userInitiated)
     var startupFailed = false
     let names = ["English","简体中文","繁體中文","日本語","한국어","Español"]
     let locales = ["en","zh-Hans","zh-Hant","ja","ko","es"]
@@ -172,8 +193,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             menuCopy = (try? JSONSerialization.jsonObject(with:Data(contentsOf:uiRoot.appendingPathComponent("menus.json")))) as? [String:[String:String]] ?? [:]
             let appData = testing ? FileManager.default.temporaryDirectory.appendingPathComponent("SnapSlot-Smoke-"+UUID().uuidString) : FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("SnapSlot",isDirectory:true)
             if testing {testingDataRoot=appData}
-            store = try SessionStore(root:appData.appendingPathComponent("Sessions",isDirectory:true))
             preferences=PreferencesStore(url:appData.appendingPathComponent("preferences.json"),legacyCollection:testing || UserDefaults.standard.object(forKey:"collectImages") as? Bool != false)
+            store = try SessionStore(root:appData.appendingPathComponent("Sessions",isDirectory:true),retainNotes:preferences.value.retainNotes)
+            restoredImages = Set(store.items.filter { $0.kind == "image" }.map(\.id))
             if !testing {
                 NSApp.setActivationPolicy(preferences.value.showInDock ? .regular : .accessory)
                 #if !APP_STORE
@@ -257,6 +279,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         let value=ClipboardIntake.encodeThumbnailDataURI(from:cgImage)
         previews[url]=value;return value
     }
+    func loadRestoredThumbnail(_ item: InboxItem, into view: WKWebView) {
+        let url = item.fileURL, id = item.id
+        thumbnailQueue.async { [weak self, weak view] in
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                  let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                      kCGImageSourceCreateThumbnailFromImageAlways: true,
+                      kCGImageSourceThumbnailMaxPixelSize: 560,
+                  ] as CFDictionary) else { return }
+            let src = ClipboardIntake.encodeThumbnailDataURI(from: image)
+            guard !src.isEmpty else { return }
+            DispatchQueue.main.async { [weak self, weak view] in
+                guard let self, let view, self.store.items.contains(where: { $0.id == id }) else { return }
+                self.previews[url] = src
+                self.send(["type":"thumbnail", "id":id, "src":src], to:view)
+            }
+        }
+    }
     func loadFullPreview(for item:InboxItem,into view:WKWebView) {
         guard item.kind=="image" else{return}
         let url=item.fileURL,id=item.id
@@ -286,7 +325,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
                 if let w=item.width {value["width"]=w}
                 if let h=item.height {value["height"]=h}
                 if !known.contains(item.id) {
-                    if let text=item.text {value["text"]=text} else {value["preview"]=preview(item.fileURL)}
+                    if let text=item.text {value["text"]=text}
+                    else if restoredImages.remove(item.id) != nil { loadRestoredThumbnail(item, into: view) }
+                    else {value["preview"]=preview(item.fileURL)}
                 }
                 return value
             }
@@ -348,7 +389,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         let local=web.convert(panel.convertPoint(fromScreen:point),from:nil)
         let y=web.isFlipped ? local.y:web.bounds.height-local.y
         if cardHitAreas.contains(where:{area in let dx=local.x-area.center.x,dy=y-area.center.y;return abs(dx*cos(area.angle)+dy*sin(area.angle))<=area.size.width/2+12 && abs(-dx*sin(area.angle)+dy*cos(area.angle))<=area.size.height/2+12}) {return true}
-        return point.x>=screen.frame.minX && point.x<=screen.frame.maxX && point.y>=screen.visibleFrame.maxY-230 && point.y<=screen.frame.maxY
+        return point.x>=screen.frame.minX && point.x<=screen.frame.maxX && point.y>=screen.visibleFrame.maxY-268 && point.y<=screen.frame.maxY
     }
     func canReveal(on screen:NSScreen) -> Bool {
         guard NSEvent.pressedMouseButtons==0,!dragging else{return false}
@@ -515,7 +556,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         if let hotkeys,recordingShortcut || next.textShortcut != old.textShortcut || next.openShortcut != old.openShortcut {
             let result=try hotkeys.resolve(next,editing:editing);effective=result.preferences;changes=result.changes
         } else {try next.validate()}
-        do{try preferences.save(effective)}catch{try? hotkeys?.apply(old);throw error}
+        do {
+            try store.configureRetention(effective.retainNotes) { try preferences.save(effective) }
+        } catch { try? hotkeys?.apply(old);throw error }
         recordingShortcut=false;shortcutRecording.end()
         shortcutChanges.removeAll {change in change.target==editing || changes.contains(where:{$0.target==change.target}) || (change.target == .text && next.textShortcut != old.textShortcut) || (change.target == .open && next.openShortcut != old.openShortcut)}
         shortcutChanges.append(contentsOf:changes)
@@ -589,7 +632,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         if let text=item.text { payload["text"]=text } else { payload["preview"]=preview(item.fileURL) }
         if let w=item.width { payload["width"]=w }
         if let h=item.height { payload["height"]=h }
-        send(["type":"floatNote","item":payload,"appearance":appearance,"locale":locale,"reducedMotion":NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,"platform":"macos","opacity":session.opacity],to:session.web)
+        send(["type":"floatNote","item":payload,"appearance":appearance,"locale":locale,"reducedMotion":NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,"platform":"macos","opacity":session.opacity,"noteFontSize":preferences.value.noteFontSize.rawValue],to:session.web)
         if item.kind=="image" { loadFullPreview(for:item,into:session.web) }
     }
     func syncFloats() {
@@ -632,7 +675,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             x:min(max(screen.midX-size.width/2+offset,screen.minX+16),screen.maxX-size.width-16),
             y:min(max(screen.maxY-size.height-180-offset,screen.minY+24),screen.maxY-size.height-24)
         )
-        let floatPanel=NotePanel(contentRect:NSRect(origin:origin,size:size),styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
+        let floatPanel=NotePanel(contentRect:NSRect(origin:origin,size:size),styleMask:[.borderless,.nonactivatingPanel,.resizable],backing:.buffered,defer:false)
+        floatPanel.minSize=NSSize(width:200,height:140);floatPanel.maxSize=NSSize(width:960,height:760)
         floatPanel.keyboardAccess=true;floatPanel.isFloatingPanel=true;floatPanel.hidesOnDeactivate=false
         floatPanel.backgroundColor = .clear;floatPanel.isOpaque=false;floatPanel.hasShadow=true
         floatPanel.level = .floating;floatPanel.collectionBehavior=[.canJoinAllSpaces,.fullScreenAuxiliary]
@@ -663,11 +707,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     }
     func resizeFloat(id:String,delta:Double) {
         guard let session=floats[id] else{return}
-        let factor:CGFloat = delta > 0 ? 1.08 : (1.0/1.08)
+        let factor:CGFloat = abs(delta)==1 ? (delta > 0 ? 1.08 : (1.0/1.08)) : CGFloat(pow(1.01,min(max(delta,-24),24)))
         let current=session.panel.frame
-        let newW=min(max(current.width*factor,180),960)
-        let newH=min(max(current.height*factor,120),720)
+        let newW=min(max(current.width*factor,200),960)
+        let newH=min(max(current.height*factor,140),760)
         let next=NSRect(x:current.midX-newW/2,y:current.midY-newH/2,width:newW,height:newH)
+        session.panel.setFrame(next,display:true)
+    }
+    func resizeFloatBy(id:String,dx:Double,dy:Double) {
+        guard let session=floats[id] else{return}
+        let current=session.panel.frame
+        let newW=min(max(current.width+CGFloat(dx),200),960)
+        let newH=min(max(current.height+CGFloat(dy),140),760)
+        let next=NSRect(x:current.minX,y:current.maxY-newH,width:newW,height:newH)
         session.panel.setFrame(next,display:true)
     }
     func setFloatOpacity(id:String,opacity:Double) {
@@ -750,6 +802,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
                 }
             case "resizeFloat":
                 if let id=value["id"] as? String,let delta=value["delta"] as? Double,delta.isFinite { resizeFloat(id:id,delta:delta) }
+            case "resizeFloatBy":
+                if let id=value["id"] as? String,let dx=value["dx"] as? Double,let dy=value["dy"] as? Double,dx.isFinite,dy.isFinite { resizeFloatBy(id:id,dx:dx,dy:dy) }
             case "setFloatOpacity":
                 if let id=value["id"] as? String,let opacity=value["opacity"] as? Double,opacity.isFinite { setFloatOpacity(id:id,opacity:opacity) }
             case "openPrivacy":
@@ -785,7 +839,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             case "setLocale":
                 guard let next=value["value"] as? String,locales.contains(next) else{return}
                 locale=next;if !testing {UserDefaults.standard.set(next,forKey:"locale");setupMenu()};state()
-            case "clearNotes":store.clear();previews.removeAll();closeAllFloats();state()
+            case "clearNotes":try store.clear();previews.removeAll();closeAllFloats();state()
             case "surfaces":if view===web,let surfaces=value["surfaces"] as? [[String:Any]] {updateMaterials(surfaces)}
             case "moveWindow":if view===settingsWeb,let event=settingsMouseDown,NSEvent.pressedMouseButtons & 1 != 0,let settings {
                 let before=settings.frame.origin;settings.performDrag(with:event)
@@ -799,10 +853,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             }
             case "endShortcutRecording":if view===settingsWeb {finishShortcutRecording(cancelled:false)}
             case "minimizePreferences":if view===settingsWeb {settings?.miniaturize(nil)}
-            case "resizePreferences":if view===settingsWeb,let height=value["height"] as? Double,height.isFinite,height>=350,height<=860 {resizeSettings(height:height)}
+            case "resizePreferences":if view===settingsWeb,let height=value["height"] as? Double,height.isFinite,height>=200,height<=860 {resizeSettings(height:height)}
             case "copy","remove","drag":
                 guard let id=value["id"] as? String else{return};let item=try store.item(id:id)
-                if type=="remove" {previewing=false;sizePanel();closeFloat(id:id);store.remove(id:id);previews.removeValue(forKey:item.fileURL);state()}
+                if type=="remove" {try store.remove(id:id);previewing=false;sizePanel();closeFloat(id:id);previews.removeValue(forKey:item.fileURL);state()}
                 else if type=="copy" {try copy(item);send(["type":"copied","id":id],to:view)}
                 else {try beginDrag(item)}
             default:break
@@ -940,7 +994,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         guard let settings else{return}
         let screen=settings.screen?.visibleFrame ?? activeScreen.visibleFrame
         var frame=settings.frame
-        let next=min(max(442,height),max(350,screen.height-24))
+        let next=min(max(220,height),max(350,screen.height-24))
         guard abs(frame.height-next)>1 else{return}
         frame.origin.y=max(screen.minY+12,frame.maxY-next);frame.size.height=next
         settings.setFrame(frame,display:true)
@@ -1042,7 +1096,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
                   allowed.contains(id)
                   || (id=="__preview" && previewing)
                   || (id=="__composer" && composing)
-                  || ((id=="__compose-trigger" || id=="__empty-wrap") && expanded),
+                  || ((id=="__compose-trigger" || id=="__rim-pill" || id=="__action-dock") && expanded),
                   let x=surface["x"] as? Double,let y=surface["y"] as? Double,
                   let width=surface["width"] as? Double,let height=surface["height"] as? Double,
                   let angle=surface["angle"] as? Double,let opacity=surface["opacity"] as? Double,
@@ -1284,7 +1338,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
                 try check(clipboard.data(forType:.png)==Data(contentsOf:imageItem.fileURL),"First native click copies the original image without an activation click")
                 try copy(textItem);try check(clipboard.string(forType:.string)==textItem.text,"Native text clipboard preserves the full payload")
                 checks += try await checkClipboardIntake(sample:Data(contentsOf:imageItem.fileURL))
-                store.remove(id:imageItem.id)
+                try store.remove(id:imageItem.id)
                 try check(FileManager.default.fileExists(atPath:imageItem.fileURL.path),"Removed exports survive for existing file drag consumers")
                 try store.addPNG(Data(contentsOf:imageItem.fileURL),title:"Arrival regression",display:displayID(activeScreen))
                 let arrivalID=String(data:try JSONEncoder().encode(store.items.last!.id),encoding:.utf8)!
@@ -1339,8 +1393,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
                 #else
                 let updateRequirement="!!document.querySelector('[data-update-row]')"
                 #endif
-                let controls=try await settingsView.evaluateJavaScript("document.querySelectorAll('[role=switch]').length===4 && document.querySelectorAll('[data-swatch]').length===3 && document.querySelectorAll('select option').length===6 && ("+updateRequirement+")") as? Bool
-                try check(controls==true && settings!.frame.width==420,"Settings expose four macOS switches, three appearances, six languages and distribution-appropriate updates")
+                _ = try await settingsView.evaluateJavaScript("document.querySelectorAll('[role=tab]')[0]?.click()")
+                try await Task.sleep(nanoseconds:120_000_000)
+                let generalControls=try await settingsView.evaluateJavaScript("document.querySelectorAll('[role=switch]').length===5 && ("+updateRequirement+")") as? Bool
+                _ = try await settingsView.evaluateJavaScript("document.querySelectorAll('[role=tab]')[1]?.click()")
+                try await Task.sleep(nanoseconds:120_000_000)
+                let appearanceControls=try await settingsView.evaluateJavaScript("document.querySelectorAll('[data-swatch]').length===3 && document.querySelectorAll('[data-language-select] option').length===6 && document.querySelectorAll('[data-font-size-select] option').length===3") as? Bool
+                _ = try await settingsView.evaluateJavaScript("document.querySelectorAll('[role=tab]')[0]?.click()")
+                try await Task.sleep(nanoseconds:120_000_000)
+                try check(generalControls==true && appearanceControls==true && settings!.frame.width==420,"Settings expose five macOS switches, three appearances, six languages and distribution-appropriate updates")
                 try check(settings!.level.rawValue>panel.level.rawValue,"Foreground Settings stays above the pinned note panel")
                 try check(settingsView.layer?.masksToBounds==true && (settings!.contentView as? NSVisualEffectView)?.maskImage != nil,"Settings clips both web content and native material to the rounded window")
                 let originalSettings=settings!
@@ -1372,6 +1433,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
                 try await Task.sleep(nanoseconds:650_000_000)
                 try check(expanded && pinned,"Pinned notes remain visible when the pointer leaves with Settings open")
                 pinned=false;dismissalPointer = { NSPoint(x:self.activeScreen.frame.midX,y:self.activeScreen.visibleFrame.maxY-100) };reveal(focus:false);state()
+                _ = try await settingsView.evaluateJavaScript("document.querySelectorAll('[role=tab]')[2]?.click()")
+                try await Task.sleep(nanoseconds:120_000_000)
                 _ = try await settingsView.evaluateJavaScript("document.querySelector('[data-shortcut-row=text] button').click()")
                 try await Task.sleep(nanoseconds:150_000_000)
                 try check(recordingShortcut,"The text shortcut row starts native shortcut recording")
@@ -1385,9 +1448,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
                 _ = try await settingsView.evaluateJavaScript("dispatchEvent(new KeyboardEvent('keydown',{code:'KeyO',key:'O',ctrlKey:true,altKey:true,shiftKey:true,bubbles:true}));dispatchEvent(new KeyboardEvent('keyup',{code:'KeyO',key:'O',ctrlKey:true,altKey:true,shiftKey:true,bubbles:true}))")
                 try await Task.sleep(nanoseconds:250_000_000)
                 try check(preferences.value.openShortcut==Shortcut(key:"KeyO",shift:true),"The opening shortcut is editable and persisted independently of the text shortcut")
+                _ = try await settingsView.evaluateJavaScript("document.querySelectorAll('[role=tab]')[0]?.click()")
+                try await Task.sleep(nanoseconds:120_000_000)
                 _ = try await settingsView.evaluateJavaScript("document.querySelector('[role=switch]').click()")
                 try await Task.sleep(nanoseconds:250_000_000)
                 try check(!preferences.value.collectImages && PreferencesStore(url:preferences.url).value==preferences.value,"Website intake switch immediately updates and persists native preferences")
+                try check(!preferences.value.retainNotes,"Keeping notes after quit defaults off")
+                let toggleRetention = "document.querySelector('[data-retain-notes] button').click()"
+                _ = try await settingsView.evaluateJavaScript(toggleRetention)
+                try await Task.sleep(nanoseconds:250_000_000)
+                let manifest = store.directory.deletingLastPathComponent().appendingPathComponent("retained.json")
+                try check(PreferencesStore(url:preferences.url).value.retainNotes && FileManager.default.fileExists(atPath:manifest.path),"Native settings persist opt-in and save the current notes")
+                _ = try await settingsView.evaluateJavaScript(toggleRetention)
+                try await Task.sleep(nanoseconds:250_000_000)
+                try check(!PreferencesStore(url:preferences.url).value.retainNotes,"Turning off note retention persists immediately")
+                _ = try await settingsView.evaluateJavaScript("document.querySelectorAll('[role=tab]')[1]?.click()")
+                try await Task.sleep(nanoseconds:120_000_000)
+                _ = try await settingsView.evaluateJavaScript("{const select=document.querySelector('[data-font-size-select]');select.value='small';select.dispatchEvent(new Event('change',{bubbles:true}));}")
+                try await Task.sleep(nanoseconds:250_000_000)
+                let noteFontSize = try await web.evaluateJavaScript("document.querySelector('main').dataset.noteFontSize") as? String
+                try check(PreferencesStore(url:preferences.url).value.noteFontSize == .small && noteFontSize == "small", "The native font-size control persists and updates the note panel")
                 _ = try await settingsView.evaluateJavaScript("document.querySelector('[data-swatch=paper]').click()")
                 try await Task.sleep(nanoseconds:500_000_000)
                 let paper=try await web.evaluateJavaScript("getComputedStyle(document.querySelector('[data-focus=true]')).backgroundColor") as? String
@@ -1396,9 +1476,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
                 _ = try await settingsView.evaluateJavaScript("document.querySelector('[data-swatch=graphite]').click()")
                 try await Task.sleep(nanoseconds:500_000_000)
                 let graphite=try await web.evaluateJavaScript("getComputedStyle(document.querySelector('[data-focus=true]')).color") as? String
-                try check(appearance=="graphite" && graphite=="rgb(245, 244, 252)","Graphite preset uses a dark navy material and light text")
+                try check(appearance=="graphite" && graphite=="rgb(247, 247, 250)","Graphite preset uses a dark obsidian material and light text")
                 try await snapshot(web,to:directory.appendingPathComponent("macos-notes-graphite.png"))
-                _ = try await settingsView.evaluateJavaScript("document.querySelector('[data-swatch=glass]').click();const select=document.querySelector('select');select.value='zh-Hans';select.dispatchEvent(new Event('change',{bubbles:true}))")
+                _ = try await settingsView.evaluateJavaScript("document.querySelector('[data-swatch=glass]').click();const select=document.querySelector('[data-language-select]');select.value='zh-Hans';select.dispatchEvent(new Event('change',{bubbles:true}))")
                 try await Task.sleep(nanoseconds:350_000_000)
                 try check(locale=="zh-Hans","Website language selector changes the native locale immediately")
                 shortcutChanges=[ShortcutChange(target:.text,requested:Shortcut(key:"KeyT"),replacement:preferences.value.textShortcut),ShortcutChange(target:.open,requested:.open,replacement:preferences.value.openShortcut)]
@@ -1410,10 +1490,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
                 let viewHeight=lastControlMetrics["innerHeight"] as? Double ?? 0
                 let scrollable=lastControlMetrics["scrollable"] as? Bool ?? false
                 let screenCap=(settings!.screen?.visibleFrame ?? activeScreen.visibleFrame).height-24
-                try check(settings!.frame.height>442 && (lastBottom<=viewHeight+1 || (settings!.frame.height>=screenCap-2 && scrollable)),"Settings grows to fit conflict explanations without hiding the last control; frameHeight=\(settings!.frame.height), lastBottom=\(lastBottom), innerHeight=\(viewHeight), screenCap=\(screenCap)")
+                try check(settings!.frame.height>220 && (lastBottom<=viewHeight+1 || (settings!.frame.height>=screenCap-2 && scrollable)),"Settings grows to fit conflict explanations without hiding the last control; frameHeight=\(settings!.frame.height), lastBottom=\(lastBottom), innerHeight=\(viewHeight), screenCap=\(screenCap)")
                 try await snapshot(settingsView,to:directory.appendingPathComponent("macos-shortcut-conflicts.png"))
                 try savePreferences(preferences.value,editing:.text)
                 try check(shortcutChanges.count==1 && shortcutChanges[0].target == .open,"A deliberate shortcut change clears only that action's conflict explanation")
+                _ = try await settingsView.evaluateJavaScript("document.querySelectorAll('[role=tab]')[0]?.click()")
+                try await Task.sleep(nanoseconds:120_000_000)
                 _ = try await settingsView.evaluateJavaScript("document.querySelectorAll('[role=switch]')[1].click()")
                 try await Task.sleep(nanoseconds:150_000_000)
                 try check(pinned && expanded,"Settings pin switch opens and pins the fan")
@@ -1445,10 +1527,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
                         let event=NSEvent.mouseEvent(with:.mouseMoved,location:point,modifierFlags:[],timestamp:ProcessInfo.processInfo.systemUptime,windowNumber:trayPanel!.windowNumber,context:nil,eventNumber:index,clickCount:0,pressure:0)!
                         trayWeb.mouseMoved(with:event)
                         try await Task.sleep(nanoseconds:80_000_000)
-                        let selected=try await trayWeb.evaluateJavaScript("(()=>{const rows=document.querySelectorAll('.native-menu button'),row=rows[\(index)],style=getComputedStyle(row);return document.querySelectorAll('.native-menu .host-hover').length===1 && row.classList.contains('host-hover') && style.backgroundColor==='rgba(166, 240, 34, 0.14)' && style.color==='rgb(166, 240, 34)' && getComputedStyle(row.firstElementChild).color===style.color})()") as? Bool
+                        let selected=try await trayWeb.evaluateJavaScript("(()=>{const rows=document.querySelectorAll('.native-menu button'),row=rows[\(index)],style=getComputedStyle(row);return document.querySelectorAll('.native-menu .host-hover').length===1 && row.classList.contains('host-hover') && style.backgroundColor==='rgb(239, 240, 244)' && style.color==='rgb(17, 17, 21)' && getComputedStyle(row.firstElementChild).color===style.color})()") as? Bool
                         highlighted = highlighted && selected==true
                     }
-                    try check(highlighted && trayPanel!.acceptsMouseMovedEvents && trayWeb.trackingAreas.contains{$0.options.contains(.activeAlways)},"All four inactive menu rows use the RimNote lime selection surface and readable text and checkmarks")
+                    try check(highlighted && trayPanel!.acceptsMouseMovedEvents && trayWeb.trackingAreas.contains{$0.options.contains(.activeAlways)},"All four inactive menu rows use the neutral selection surface and readable text and checkmarks; highlighted=\(highlighted) accepts=\(trayPanel!.acceptsMouseMovedEvents) areas=\(trayWeb.trackingAreas.count)")
                     try await snapshot(trayWeb,to:directory.appendingPathComponent("macos-menu.png"))
                     trayWeb.onPointerMoved?(nil);try await Task.sleep(nanoseconds:80_000_000)
                     let cleared=try await trayWeb.evaluateJavaScript("document.querySelectorAll('.native-menu .host-hover').length===0") as? Bool
@@ -1518,7 +1600,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
                 }
                 try check(ocrText.uppercased().contains("HELLO") || ocrText.contains("2026"),"Local Vision OCR extracts text from an image note offline; recognized=\(ocrText)")
                 // Verify real AppKit mouse click on the empty-state "+ Quick note" button opens the composer.
-                store.clear();previews.removeAll();state();try await Task.sleep(nanoseconds:500_000_000)
+                try store.clear();previews.removeAll();state();try await Task.sleep(nanoseconds:500_000_000)
                 let addRect=try await web.evaluateJavaScript("(()=>{const r=document.querySelector('.native-empty-add').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()") as! [String:Double]
                 let addViewPoint=NSPoint(x:addRect["x"]!,y:web.isFlipped ? addRect["y"]!:web.bounds.height-addRect["y"]!)
                 let addWindowPoint=web.convert(addViewPoint,to:nil)
@@ -1585,7 +1667,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         clipboard.clearContents();clipboard.setData(sample,forType:.png)
         try await Task.sleep(nanoseconds:750_000_000)
         checks.append(try check(received.count==1,"A new clipboard image is received once"))
-        let own=try store.addPNG(sample,title:"Test",display:displayID(activeScreen));try copy(own);store.remove(id:own.id)
+        let own=try store.addPNG(sample,title:"Test",display:displayID(activeScreen));try copy(own);try store.remove(id:own.id)
         try await Task.sleep(nanoseconds:650_000_000)
         checks.append(try check(received.count==1,"Copying a native note does not feed it back into the inbox"))
         intake.stop();clipboard.clearContents();clipboard.setData(sample,forType:.png)

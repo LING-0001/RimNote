@@ -1,4 +1,5 @@
 import type { Locale } from "../website/lib/locales";
+import type { NoteFontSize } from "./protocol";
 
 export type NativeCopy = {
   collectCopiedText: string;
@@ -20,6 +21,10 @@ export type NativeCopy = {
   floatOpacity: string;
   floatClose: string;
   dropHint: string;
+  noteFontSize: string;
+  noteFontSizes: Record<NoteFontSize, string>;
+  retainNotes: string;
+  retainNotesHint: string;
   launchAtLogin: string;
   launchAtLoginHint: string;
   showInDock: string;
@@ -31,6 +36,9 @@ export type NativeCopy = {
   updateAvailable: string;
   downloadUpdate: string;
   updateFailed: string;
+  layoutStrip: string;
+  layoutFan: string;
+  settingsTabs: { general: string; appearance: string; shortcuts: string };
 };
 
 export const nativeCopy: Record<Locale, NativeCopy> = {
@@ -54,6 +62,10 @@ export const nativeCopy: Record<Locale, NativeCopy> = {
     floatOpacity: "切换透明度",
     floatClose: "关闭悬浮窗",
     dropHint: "松开即可收为便签",
+    noteFontSize: "便签字号",
+    noteFontSizes: { small: "小", standard: "标准", large: "大" },
+    retainNotes: "退出后保留便签",
+    retainNotesHint: "在本机保存最近 30 条截图和文字便签",
     launchAtLogin: "开机自启",
     launchAtLoginHint: "登录系统后自动在后台运行",
     showInDock: "在程序坞显示图标",
@@ -65,6 +77,9 @@ export const nativeCopy: Record<Locale, NativeCopy> = {
     updateAvailable: "有新版本 {v}",
     downloadUpdate: "前往下载",
     updateFailed: "检查失败，请稍后重试",
+    layoutStrip: "平铺视图",
+    layoutFan: "扇形视图",
+    settingsTabs: { general: "常规", appearance: "外观", shortcuts: "快捷键" },
   },
   "zh-Hant": {
     collectCopiedText: "收取已複製文字",
@@ -86,6 +101,10 @@ export const nativeCopy: Record<Locale, NativeCopy> = {
     floatOpacity: "切換透明度",
     floatClose: "關閉懸浮視窗",
     dropHint: "放開即可收為便箋",
+    noteFontSize: "便箋字級",
+    noteFontSizes: { small: "小", standard: "標準", large: "大" },
+    retainNotes: "結束後保留便箋",
+    retainNotesHint: "在本機儲存最近 30 則截圖及文字便箋",
     launchAtLogin: "開機自動啟動",
     launchAtLoginHint: "登入系統後自動在背景執行",
     showInDock: "在 Dock 顯示圖示",
@@ -97,6 +116,9 @@ export const nativeCopy: Record<Locale, NativeCopy> = {
     updateAvailable: "有新版本 {v}",
     downloadUpdate: "前往下載",
     updateFailed: "檢查失敗，請稍後重試",
+    layoutStrip: "平鋪檢視",
+    layoutFan: "扇形檢視",
+    settingsTabs: { general: "一般", appearance: "外觀", shortcuts: "快捷鍵" },
   },
   en: {
     collectCopiedText: "Collect copied text",
@@ -118,6 +140,10 @@ export const nativeCopy: Record<Locale, NativeCopy> = {
     floatOpacity: "Cycle opacity",
     floatClose: "Close floating note",
     dropHint: "Drop to pin as a note",
+    noteFontSize: "Note text size",
+    noteFontSizes: { small: "Small", standard: "Standard", large: "Large" },
+    retainNotes: "Keep notes after quit",
+    retainNotesHint: "Save the last 30 screenshots and text notes on this device",
     launchAtLogin: "Launch at login",
     launchAtLoginHint: "Start RimNote quietly when you sign in",
     showInDock: "Show Dock icon",
@@ -129,6 +155,9 @@ export const nativeCopy: Record<Locale, NativeCopy> = {
     updateAvailable: "Update {v} available",
     downloadUpdate: "Download",
     updateFailed: "Couldn’t check for updates",
+    layoutStrip: "Strip view",
+    layoutFan: "Fan view",
+    settingsTabs: { general: "General", appearance: "Appearance", shortcuts: "Shortcuts" },
   },
   ja: {
     collectCopiedText: "コピーしたテキストを収集",
@@ -150,6 +179,10 @@ export const nativeCopy: Record<Locale, NativeCopy> = {
     floatOpacity: "透明度を切り替え",
     floatClose: "フローティングメモを閉じる",
     dropHint: "ドロップしてメモに追加",
+    noteFontSize: "付箋の文字サイズ",
+    noteFontSizes: { small: "小", standard: "標準", large: "大" },
+    retainNotes: "終了後も付箋を残す",
+    retainNotesHint: "画像とテキストの付箋を最新 30 枚まで端末に保存",
     launchAtLogin: "ログイン時に起動",
     launchAtLoginHint: "サインイン後に自動でバックグラウンド起動",
     showInDock: "Dock にアイコンを表示",
@@ -161,6 +194,9 @@ export const nativeCopy: Record<Locale, NativeCopy> = {
     updateAvailable: "新バージョン {v}",
     downloadUpdate: "ダウンロード",
     updateFailed: "確認できませんでした",
+    layoutStrip: "横並び表示",
+    layoutFan: "扇形表示",
+    settingsTabs: { general: "一般", appearance: "外観", shortcuts: "ショートカット" },
   },
   ko: {
     collectCopiedText: "복사한 텍스트 수집",
@@ -182,6 +218,10 @@ export const nativeCopy: Record<Locale, NativeCopy> = {
     floatOpacity: "투명도 전환",
     floatClose: "플로팅 메모 닫기",
     dropHint: "놓으면 메모로 추가돼요",
+    noteFontSize: "메모 글자 크기",
+    noteFontSizes: { small: "작게", standard: "기본", large: "크게" },
+    retainNotes: "종료 후에도 메모 유지",
+    retainNotesHint: "최근 스크린샷과 텍스트 메모 30개를 이 기기에 저장",
     launchAtLogin: "로그인 시 자동 실행",
     launchAtLoginHint: "로그인할 때 백그라운드에서 자동으로 시작",
     showInDock: "Dock에 아이콘 표시",
@@ -193,6 +233,9 @@ export const nativeCopy: Record<Locale, NativeCopy> = {
     updateAvailable: "새 버전 {v}",
     downloadUpdate: "다운로드",
     updateFailed: "업데이트를 확인하지 못했어요",
+    layoutStrip: "가로 보기",
+    layoutFan: "부채꼴 보기",
+    settingsTabs: { general: "일반", appearance: "모양", shortcuts: "단축키" },
   },
   es: {
     collectCopiedText: "Recoger texto copiado",
@@ -214,6 +257,10 @@ export const nativeCopy: Record<Locale, NativeCopy> = {
     floatOpacity: "Cambiar opacidad",
     floatClose: "Cerrar nota flotante",
     dropHint: "Suelta para fijar como nota",
+    noteFontSize: "Tamaño de texto de las notas",
+    noteFontSizes: { small: "Pequeño", standard: "Estándar", large: "Grande" },
+    retainNotes: "Conservar notas al salir",
+    retainNotesHint: "Guarda en este dispositivo las últimas 30 capturas y notas de texto",
     launchAtLogin: "Abrir al iniciar sesión",
     launchAtLoginHint: "Iniciar RimNote en segundo plano al entrar",
     showInDock: "Mostrar icono en el Dock",
@@ -225,5 +272,8 @@ export const nativeCopy: Record<Locale, NativeCopy> = {
     updateAvailable: "Nueva versión {v}",
     downloadUpdate: "Descargar",
     updateFailed: "No se pudo comprobar",
+    layoutStrip: "Vista en fila",
+    layoutFan: "Vista en abanico",
+    settingsTabs: { general: "General", appearance: "Aspecto", shortcuts: "Atajos" },
   },
 };

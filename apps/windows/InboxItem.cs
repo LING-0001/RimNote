@@ -29,16 +29,44 @@ internal sealed class InboxItem
     public string ExportPath { get; }
     public bool IsRemoving { get; set; }
 
-    public InboxItem(string title, string text)
+    public InboxItem(string title, string text, Guid? id = null)
     {
         if (string.IsNullOrWhiteSpace(text) || Encoding.UTF8.GetByteCount(text) > 65536) throw new ArgumentOutOfRangeException(nameof(text), "err.invalidText");
         Title = title;
+        Id = id ?? Id;
         Text = text;
         var bytes = new UTF8Encoding(false).GetBytes(text);
         ContentHash = Convert.ToHexString(SHA256.HashData(bytes));
         var stem = $"{FileNameSanitizer.SanitizeStem(title, "SnapSlot-note")}-{DateTime.Now:HHmmss}";
         ExportPath = FileNameSanitizer.UniquePath(App.SessionDirectory, stem, "txt");
         File.WriteAllBytes(ExportPath, bytes);
+    }
+
+    private InboxItem(SavedNote note, string path, string? text)
+    {
+        Id = note.Id;
+        Title = note.Title;
+        Display = note.Display;
+        Text = text;
+        ContentHash = note.ContentHash;
+        Width = note.Width;
+        Height = note.Height;
+        ExportPath = path;
+    }
+
+    public SavedNote Saved() => new(Id, Title, Path.GetFileName(ExportPath), Display, ContentHash, Width, Height);
+
+    public static InboxItem? Restore(SavedNote note, string directory)
+    {
+        var path = Path.Combine(directory, note.FileName);
+        if (Path.GetExtension(path) == ".png") return new InboxItem(note, path, null);
+        try
+        {
+            if (new FileInfo(path).Length > 65536) return null;
+            var text = File.ReadAllText(path, new UTF8Encoding(false, true));
+            return string.IsNullOrWhiteSpace(text) ? null : new InboxItem(note, path, text);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DecoderFallbackException) { return null; }
     }
 
     public InboxItem(string title, BitmapSource image, string? fileStem = null)
@@ -70,6 +98,13 @@ internal sealed class InboxItem
         var first = text.Split('\n').FirstOrDefault(line => !string.IsNullOrWhiteSpace(line))?.Trim() ?? "Note";
         Title = first[..Math.Min(first.Length, 30)];
         ContentHash = Convert.ToHexString(SHA256.HashData(bytes));
+    }
+
+    public InboxItem EditRetainedText(string text)
+    {
+        if (Text is null) throw new InvalidOperationException("err.unknownItem");
+        var first = text.Split('\n').FirstOrDefault(line => !string.IsNullOrWhiteSpace(line))?.Trim() ?? "Note";
+        return new InboxItem(first[..Math.Min(first.Length, 30)], text, Id) { Display = Display };
     }
 
     public static string FormatImageTitle(string? appName, int width, int height)

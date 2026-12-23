@@ -38,6 +38,15 @@ const STEPS = ["edge", "file", "drag", "tray"] as const;
 const WEB_STEPS = ["edge", "pin", "drag", "tray"] as const;
 type CoachTarget = (typeof STEPS)[number] | (typeof WEB_STEPS)[number];
 
+const layoutLabels: Record<Locale, { strip: string; fan: string }> = {
+  "zh-Hans": { strip: "平铺视图", fan: "扇形视图" },
+  "zh-Hant": { strip: "平鋪檢視", fan: "扇形檢視" },
+  en: { strip: "Strip view", fan: "Fan view" },
+  ja: { strip: "横並び表示", fan: "扇形表示" },
+  ko: { strip: "가로 보기", fan: "부채꼴 보기" },
+  es: { strip: "Vista en fila", fan: "Vista en abanico" },
+};
+
 const uid = () => Math.random().toString(36).slice(2, 9);
 
 /** The app mark as a CSS image, so extensions that annotate <img> tags cannot break hydration. */
@@ -46,10 +55,11 @@ function Mark({ size }: { size: number }) {
 }
 
 function MacStatusMark() {
-  return <svg data-mac-status-mark viewBox="0 0 18 16" width="17" height="15" aria-hidden="true">
-    <rect x="1" y="1.2" width="16" height="1.4" rx=".7" fill="currentColor" opacity=".55"/>
-    <rect x="4" y="4" width="10" height="8.5" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5"/>
-    <circle cx="9" cy="4" r="1.6" fill="currentColor"/>
+  return <svg data-mac-status-mark viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
+    <path d="M4.4 2.8h11.2a2 2 0 0 1 2 2v7.6l-5 5H4.4a2 2 0 0 1-2-2V4.8a2 2 0 0 1 2-2Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"/>
+    <path d="M12.5 17.1v-3.3a1.3 1.3 0 0 1 1.3-1.3h3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+    <ellipse cx="7.7" cy="9.3" rx="1.05" ry="1.45" fill="currentColor"/>
+    <ellipse cx="12.3" cy="9.3" rx="1.05" ry="1.45" fill="currentColor"/>
   </svg>;
 }
 
@@ -124,6 +134,7 @@ export function Home({ locale, embedded = false }: { locale: Locale; embedded?: 
   const [demoDensity, setDemoDensity] = useState<"regular" | "compact" | "tight">("regular");
   const [touch, setTouch] = useState(false);
   const [skin, setSkin] = useState<Skin>("glass");
+  const [layoutMode, setLayoutMode] = useState<"fan" | "strip">("fan");
   const [copied, setCopied] = useState<string | null>(null);
   const [copiedLocally, setCopiedLocally] = useState(false);
   const [demoClipboard, setDemoClipboard] = useState<Note | null>(null);
@@ -172,6 +183,14 @@ export function Home({ locale, embedded = false }: { locale: Locale; embedded?: 
   const coach = steps[step] as CoachTarget | undefined;
   // Guidance never overrides whether an unpinned rail should collapse.
   const open = pinned || hover || peek || dragging || !!previewNote;
+  const mascotState: "scan" | "happy" | "pinned" | "idle" =
+    ocrState === "scanning"
+      ? "scan"
+      : copied || notes.some((n) => n.fresh)
+        ? "happy"
+        : pinned
+          ? "pinned"
+          : "idle";
   const mac = os === "mac";
   const reach = embedded ? 1.25 : narrow || demoDensity !== "regular" ? 1.6 : 2.2;
   const mod = mac ? ["⌃", "⌥"] : ["Ctrl", "Alt"];
@@ -759,9 +778,68 @@ export function Home({ locale, embedded = false }: { locale: Locale; embedded?: 
               : <div className={s.edgeZone} data-coach="edge" aria-hidden="true"/>}
             <div className={`${s.edgeGlow} ${arming ? s.edgeArming : ""}`} aria-hidden="true"><i/></div>
 
+            {open && !previewNote && (
+              <div className={s.rimPill} data-state={mascotState} data-pinned={pinned || undefined}>
+                <button
+                  type="button"
+                  className={s.rimMascot}
+                  onClick={togglePinned}
+                  aria-pressed={pinned}
+                  aria-label={a.menu.pin}
+                  title={a.menu.pin}
+                >
+                  <img src={`/brand/mascot/${mascotState}.png`} alt="" draggable={false}/>
+                </button>
+                {notes.length === 0 ? (
+                  <span className={s.rimStatus}>{a.stage.empty}</span>
+                ) : notes.length > 1 ? (
+                  <span className={s.rimCounter} data-note-index aria-hidden="true">
+                    <b>{focus + 1}</b><i> / </i><span>{notes.length}</span>
+                  </span>
+                ) : (
+                  <span className={s.rimStatus}>RimNote</span>
+                )}
+                {notes.length > 1 && (
+                  <button
+                    type="button"
+                    className={s.rimViewBtn}
+                    onClick={() => setLayoutMode((m) => (m === "fan" ? "strip" : "fan"))}
+                    aria-pressed={layoutMode === "strip"}
+                    aria-label={layoutMode === "fan" ? layoutLabels[locale].strip : layoutLabels[locale].fan}
+                    title={layoutMode === "fan" ? layoutLabels[locale].strip : layoutLabels[locale].fan}
+                  >
+                    {layoutMode === "fan" ? (
+                      <svg viewBox="0 0 18 14" width="15" height="12" fill="none" aria-hidden="true">
+                        <rect x="1.5" y="3" width="4.2" height="8" rx="1.4" stroke="currentColor" strokeWidth="1.4"/>
+                        <rect x="6.9" y="2" width="4.2" height="10" rx="1.4" fill="currentColor"/>
+                        <rect x="12.3" y="3" width="4.2" height="8" rx="1.4" stroke="currentColor" strokeWidth="1.4"/>
+                      </svg>
+                    ) : (
+                      <svg viewBox="0 0 18 14" width="15" height="12" fill="none" aria-hidden="true">
+                        <rect x="1.5" y="4" width="4" height="7" rx="1.2" transform="rotate(-14 3.5 7.5)" stroke="currentColor" strokeWidth="1.35"/>
+                        <rect x="7" y="2" width="4" height="8.5" rx="1.3" fill="currentColor"/>
+                        <rect x="12.5" y="4" width="4" height="7" rx="1.2" transform="rotate(14 14.5 7.5)" stroke="currentColor" strokeWidth="1.35"/>
+                      </svg>
+                    )}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={s.rimAddBtn}
+                  onClick={pinExample}
+                  disabled={!running}
+                  aria-label={`+ ${info.pin}`}
+                  title={info.pin}
+                >
+                  +
+                </button>
+              </div>
+            )}
+
             <div
               ref={dialRef}
               className={`${s.dial} ${open ? s.dialOpen : ""} ${arming ? s.dialArming : ""}`}
+              data-layout={layoutMode}
               role="list"
               aria-label={a.stage.list}
               inert={!open}
@@ -805,14 +883,14 @@ export function Home({ locale, embedded = false }: { locale: Locale; embedded?: 
                         : <span className={s.noteText}>{note.text}</span>}
                       <span className={`${s.copied} ${copied === note.id ? s.copiedOn : ""}`} role={copied===note.id?"status":undefined} aria-hidden={copied!==note.id}>{copiedLocally ? demo.copiedHere : a.stage.copied}</span>
                     </Face>
-                    <button className={s.floatBtn} aria-label={demo.floatAction} title={`${demo.floatAction} (F)`} onClick={() => openFloat(note)} tabIndex={d===0?0:-1}><svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true"><rect x="3" y="5" width="10" height="10" rx="2" fill="none" stroke="currentColor" strokeWidth="1.6"/><path d="M9 3h8v8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
-                    <button className={s.enlarge} aria-label={guide.zoom} title={guide.zoom} onClick={e=>enlarge(note,e.currentTarget)} tabIndex={d===0?0:-1}><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.6"/><path d="m13 13 4 4M6 8.5h5M8.5 6v5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg></button>
-                    <button className={s.remove} onClick={() => remove(note.id)} aria-label={a.stage.remove} tabIndex={-1}>×</button>
+                    <div className={s.cardDock}>
+                      <button className={s.floatBtn} aria-label={demo.floatAction} title={`${demo.floatAction} (F)`} onClick={() => openFloat(note)} tabIndex={d===0?0:-1}><svg viewBox="0 0 20 20" width="14" height="14" fill="none" aria-hidden="true"><rect x="2.25" y="3.5" width="15.5" height="13" rx="2.6" stroke="currentColor" strokeWidth="1.5"/><rect x="9.5" y="9" width="6.25" height="5.25" rx="1.35" fill="currentColor"/></svg></button>
+                      <button className={s.enlarge} aria-label={guide.zoom} title={guide.zoom} onClick={e=>enlarge(note,e.currentTarget)} tabIndex={d===0?0:-1}><svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.6"/><path d="m13 13 4 4M6 8.5h5M8.5 6v5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg></button>
+                      <button className={s.remove} onClick={() => remove(note.id)} aria-label={a.stage.remove} tabIndex={-1}>×</button>
+                    </div>
                   </div>
                 </div>;
               })}
-              {notes.length === 0 && <p className={s.emptyFan}>{a.stage.empty}</p>}
-              {notes.length > 1 && <p className={s.counter} data-note-index aria-hidden="true">{focus + 1} / {notes.length}</p>}
             </div>
 
             {previewNote && <section className={s.notePreview} role="dialog" aria-label={guide.zoom} data-note-preview>
@@ -853,6 +931,7 @@ export function Home({ locale, embedded = false }: { locale: Locale; embedded?: 
               <aside
                 key={item.id}
                 data-float-card={item.id}
+                data-kind={item.note.kind}
                 className={s.floatCard}
                 style={{ left: item.x, top: item.y, opacity: FLOAT_OPACITIES[item.opacityIndex] }}
                 aria-label={demo.floatDragHint}
@@ -952,7 +1031,7 @@ export function Home({ locale, embedded = false }: { locale: Locale; embedded?: 
               <button role="menuitem" onClick={quitDemo}><span className={s.check}/>{a.menu.quit}</button>
             </div>}
 
-            {coach && coachBox && <>
+            {coach && coachBox && !(coach === "edge" && open) && <>
               {coach !== "edge" && !(coach === "drag" && !open) && <span className={s.coachRing} data-target={coach} style={{ left: coachBox.x, top: coachBox.y, width: coachBox.w, height: coachBox.h }} aria-hidden="true"/>}
               <div
                 ref={coachRef}

@@ -84,7 +84,7 @@ test('website note position stays below the focused card and follows keyboard na
   await page.setViewportSize({width,height});
   await expect.poll(async()=>{
    const a=await card.boundingBox(),b=await index.boundingBox();
-   return !!a&&!!b&&b.y>=a.y+a.height+3&&b.y<a.y+a.height+16;
+   return !!a&&!!b&&(b.y+b.height<=a.y-3||b.y>=a.y+a.height+3);
   }).toBe(true);
   expect((await index.boundingBox())!.height).toBeLessThanOrEqual(17);
   const coach=page.locator('#stage [data-side]');

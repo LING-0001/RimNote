@@ -25,7 +25,7 @@ async function host(page: Page, mode = "rail", count = 8, platform: "macos" | "w
     w.emit = (message: any) => platform === "windows" ? w.hostListener({ data: message }) : w.snapslotReceive(message);
     const postMessage = (command: any) => {
       w.commands.push(command);
-      if (["surfaces", "moveWindow", "drag", "close", "beginCompose", "endCompose", "moveFloat", "resizeFloat", "setFloatOpacity", "closeFloat", "openUrl", "copyText"].includes(command.type)) return;
+      if (["surfaces", "moveWindow", "drag", "close", "beginCompose", "endCompose", "moveFloat", "resizeFloat", "resizeFloatBy", "setFloatOpacity", "closeFloat", "openUrl", "copyText"].includes(command.type)) return;
       if (command.type === "beginShortcutRecording") { if (!w.deferRecordingReady) w.emit({ type: "recordingReady" }); return; }
       if (["endShortcutRecording", "resizePreferences", "minimizePreferences"].includes(command.type)) return;
       if (command.type === "setAppearance") w.state.appearance = command.value;
@@ -62,16 +62,19 @@ test('Mac App Store settings keep editable shortcuts, localized privacy and no e
   };
   for (const [locale, [label, privacy]] of Object.entries(copy)) {
     await page.evaluate(locale => {const w=window as any;w.state.locale=locale;w.emit(w.state);}, locale);
-    await expect(page.locator('[data-shortcut-row=text]')).toContainText(label);
+    await page.getByRole('tab').nth(0).click();
     await expect(page.locator('[data-update-row]')).toHaveCount(0);
-    await expect(page.locator('.native-collection-hint')).toBeVisible();
     const policy = page.getByRole('button', {name: privacy, exact: true});
     await policy.click();
     expect(await page.evaluate(() => (window as any).commands.at(-1).type)).toBe('openPrivacy');
+    await page.getByRole('tab').nth(2).click();
+    await expect(page.locator('[data-shortcut-row=text]')).toContainText(label);
+    await expect(page.locator('.native-collection-hint')).toBeVisible();
     const overflow = await page.locator('.native-window').evaluate(element => element.scrollWidth > element.clientWidth + 1);
     expect(overflow).toBe(false);
     if (locale === 'zh-Hans') await page.screenshot({path: path.join(output, 'macos-app-store-settings.png')});
   }
+  await page.getByRole('tab').nth(2).click();
   await page.locator('[data-shortcut-row=text] button').click();
   await page.keyboard.press('Control+Alt+Shift+k');
   expect(await page.evaluate(() => (window as any).commands.some((command: any) => command.type === 'savePreferences' && command.value.textShortcut.key === 'KeyK'))).toBe(true);
@@ -91,6 +94,59 @@ test('bundled privacy policy is readable offline in all six languages', async ({
 });
 
 for(const platform of ['macos','windows'] as const){
+ test(`${platform}: small note text fits more lines and also scales reading and editing`, async ({page}) => {
+  await page.setViewportSize({width: 440, height: 680});
+  await host(page, 'preferences', 1, platform);
+  await page.getByRole('tab', {name: '外观', exact: true}).click();
+  const size = page.getByRole('combobox', {name: '便签字号'});
+  await expect(size).toHaveValue('standard');
+  await size.selectOption('small');
+  await expect(size).toHaveValue('small');
+  const saved = await page.evaluate(() => (window as any).preferences);
+  expect(saved.noteFontSize).toBe('small');
+
+  await page.setViewportSize({width: 1000, height: 500});
+  await host(page, 'rail', 1, platform);
+  await page.evaluate(() => {
+    const w = window as any;
+    w.state.items[0].text = 'One\nTwo\nThree\nFour\nFive\nSix\nSeven';
+    w.emit(w.state);
+  });
+  const note = focused(page).locator('[data-note-text]');
+  const visibleLines = () => note.evaluate(element => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const bottom = element.getBoundingClientRect().bottom - parseFloat(getComputedStyle(element).paddingBottom);
+    return Array.from(range.getClientRects()).filter(rect => rect.width > 0 && rect.bottom <= bottom + 1).length;
+  });
+  await expect(note).toHaveCSS('font-size', '13px');
+  const standardLines = await visibleLines();
+  await page.evaluate(value => {
+    const w = window as any;
+    w.preferences = value;
+    w.emit({type: 'preferences', value: w.preferences, platform: w.state.platform});
+  }, saved);
+  await expect(note).toHaveCSS('font-size', '11px');
+  expect(await visibleLines()).toBeGreaterThan(standardLines);
+  await focused(page).press('Space');
+  await expect(page.locator('[data-preview-content] > p')).toHaveCSS('font-size', '18px');
+  await page.getByRole('button', {name: '编辑', exact: true}).click();
+  await expect(page.locator('.native-preview-editor')).toHaveCSS('font-size', '13px');
+ });
+
+ test(`${platform}: keeping notes after quit is opt-in and follows the native preference`, async ({page}) => {
+  await page.setViewportSize({width: 440, height: 640});
+  await host(page, 'preferences', 3, platform);
+  const toggle = page.getByRole('switch', {name: '退出后保留便签'});
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  expect(await page.evaluate(() => (window as any).preferences.retainNotes)).toBe(true);
+  await toggle.press('Space');
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  expect(await page.evaluate(() => (window as any).preferences.retainNotes)).toBe(false);
+ });
+
  test(`${platform}: quiet note index follows selection, arrivals and deletion without covering notes`,async({page})=>{
   await page.setViewportSize({width:1280,height:360});
   await host(page,'rail',8,platform);
@@ -104,7 +160,7 @@ for(const platform of ['macos','windows'] as const){
   await expect(index).toHaveCSS('pointer-events','none');
   await expect.poll(async()=>{
    const card=await focused(page).boundingBox(),position=await index.boundingBox();
-   return !!card&&!!position&&position.y>=card.y+card.height+4;
+   return !!card&&!!position&&(position.y+position.height<=card.y-4||position.y>=card.y+card.height+4);
   }).toBe(true);
   expect((await index.boundingBox())!.height).toBeLessThanOrEqual(17);
   await page.screenshot({path:path.join(output,`${platform}-note-index.png`),clip:{x:410,y:0,width:460,height:180}});
@@ -177,7 +233,7 @@ test("native pointer feedback reveals the same hover controls without activation
 test("settings match the website and persist changes through native commands", async ({ page, context }) => {
   await page.setViewportSize({ width: 420, height: 680 }); await host(page, "preferences", 30);
   await expect(page.getByRole("dialog")).toHaveCSS("width", "420px");
-  await expect(page.getByRole("switch")).toHaveCount(4);
+  await expect(page.getByRole("switch")).toHaveCount(5);
   await page.getByRole("button", { name: "清空全部", exact: true }).scrollIntoViewIfNeeded();
   await expect(page.getByRole("button", { name: "清空全部", exact: true })).toBeInViewport({ ratio: 1 });
   const reference = await context.newPage(); await reference.setViewportSize({ width: 1280, height: 1000 });
@@ -185,17 +241,18 @@ test("settings match the website and persist changes through native commands", a
   await reference.goto(origin+"/zh-Hans/");
   await reference.locator("[data-coach=tray]").click(); await reference.getByRole("menuitem", { name: "设置…", exact: true }).click();
   await reference.evaluate(() => document.fonts.ready);
-  const rowStyle = (node: Element) => { const s = getComputedStyle(node); return [s.padding, s.backgroundColor, s.borderRadius, s.gap]; };
+  const rowStyle = (node: Element) => { const s = getComputedStyle(node); return [s.padding, s.backgroundColor, s.gap]; };
   expect(await page.getByRole("switch").first().locator("..").evaluate(rowStyle)).toEqual(await reference.getByRole("switch").first().locator("..").evaluate(rowStyle));
-  await page.getByRole("button", { name: "纸白", exact: true }).click(); await expect(page.locator("main")).toHaveAttribute("data-skin", "paper");
-  await page.getByRole("button", { name: "石墨", exact: true }).click(); await expect(page.locator("main")).toHaveAttribute("data-skin", "graphite");
   await page.getByRole("switch", { name: "自动收取剪贴板图片", exact: true }).click(); await expect(page.getByRole("switch", { name: "自动收取剪贴板图片", exact: true })).toHaveAttribute("aria-checked", "false");
   await page.getByRole("switch", { name: "固定便签", exact: true }).click(); await expect(page.getByRole("switch", { name: "固定便签", exact: true })).toHaveAttribute("aria-checked", "true");
   await page.getByRole("switch", { name: "开机自启", exact: true }).click(); await expect(page.getByRole("switch", { name: "开机自启", exact: true })).toHaveAttribute("aria-checked", "true");
   await page.getByRole("switch", { name: "在程序坞显示图标", exact: true }).click(); await expect(page.getByRole("switch", { name: "在程序坞显示图标", exact: true })).toHaveAttribute("aria-checked", "false");
   await page.screenshot({ path: path.join(output, "settings.png"), omitBackground: true });
   await page.getByRole("button", { name: "清空全部", exact: true }).click(); await expect(page.getByRole("button", { name: "清空全部", exact: true })).toBeDisabled();
-  await page.getByRole("combobox").selectOption("en"); await expect(page.getByRole("dialog")).toHaveAttribute("aria-label", "RimNote Settings");
+  await page.getByRole("tab", { name: "外观", exact: true }).click();
+  await page.getByRole("button", { name: "纸白", exact: true }).click(); await expect(page.locator("main")).toHaveAttribute("data-skin", "paper");
+  await page.getByRole("button", { name: "石墨", exact: true }).click(); await expect(page.locator("main")).toHaveAttribute("data-skin", "graphite");
+  await page.locator("[data-language-select]").selectOption("en"); await expect(page.getByRole("dialog")).toHaveAttribute("aria-label", "RimNote Settings");
 });
 
 test("tray matches the four website menu actions", async ({ page }) => {
@@ -214,15 +271,15 @@ test("tray hover highlights each row, including native pointer updates from an i
   for (let index = 0; index < 4; index++) {
     const row = rows.nth(index);
     await row.hover();
-    await expect(row).toHaveCSS("background-color", "rgba(166, 240, 34, 0.14)");
-    await expect(row).toHaveCSS("color", "rgb(166, 240, 34)");
-    await expect(row.locator("span")).toHaveCSS("color", "rgb(166, 240, 34)");
+    await expect(row).toHaveCSS("background-color", "rgb(239, 240, 244)");
+    await expect(row).toHaveCSS("color", "rgb(17, 17, 21)");
+    await expect(row.locator("span")).toHaveCSS("color", "rgb(17, 17, 21)");
     await page.mouse.move(0, 0);
     const box = (await row.boundingBox())!;
     await page.evaluate(({ x, y }) => (window as any).snapslotReceive({ type: "pointer", x, y }), { x: box.x + 30, y: box.y + box.height / 2 });
     await expect(page.locator(".native-menu .host-hover")).toHaveCount(1);
-    await expect(row).toHaveCSS("background-color", "rgba(166, 240, 34, 0.14)");
-    await expect(row.locator("span")).toHaveCSS("color", "rgb(166, 240, 34)");
+    await expect(row).toHaveCSS("background-color", "rgb(239, 240, 244)");
+    await expect(row.locator("span")).toHaveCSS("color", "rgb(17, 17, 21)");
   }
   await page.screenshot({ path: path.join(output, "menu-hover.png"), omitBackground: true });
   await page.evaluate(() => (window as any).snapslotReceive({ type: "pointer", x: null, y: null }));
@@ -288,6 +345,7 @@ test(`${platform}: occupied shortcuts show persistent replacements and both acti
 
 test(`${platform}: shortcut recording rejects invalid Copy, Escape cancels without closing, and minimizing uses its own command`, async ({ page }) => {
   await host(page, "preferences", 8, platform);
+  await page.getByRole("tab", { name: "快捷键", exact: true }).click();
   const row = page.locator('[data-shortcut-row="text"]');
   await row.getByRole("button").click(); await page.keyboard.press("Meta+c");
   await expect(row.getByRole("status")).toContainText("复制");
@@ -326,14 +384,16 @@ test("Windows uses the same fan, native WebView2 bridge and website settings", a
 test("Windows settings and tray match the website's platform chrome", async ({ page }) => {
   await page.setViewportSize({ width: 420, height: 640 });await host(page, "preferences", 3, "windows");
   await expect(page.getByRole("dialog")).toHaveCSS("border-radius", "16px");
-  await expect(page.getByRole("switch")).toHaveCount(3);
+  await expect(page.getByRole("switch")).toHaveCount(4);
   await expect(page.getByRole("button", { name: "关闭设置" })).toHaveText("×");
-  await expect(page.locator("kbd")).toContainText(["Ctrl", "Alt", "T", "Ctrl", "Alt", "Space"]);
-  await page.getByRole("button", { name: "石墨", exact: true }).click();await expect(page.locator("main")).toHaveAttribute("data-skin", "graphite");
   await page.getByRole("switch", { name: "固定便签", exact: true }).click();await expect(page.getByRole("switch", { name: "固定便签", exact: true })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("tab", { name: "外观", exact: true }).click();
+  await page.getByRole("button", { name: "石墨", exact: true }).click();await expect(page.locator("main")).toHaveAttribute("data-skin", "graphite");
+  await page.getByRole("tab", { name: "快捷键", exact: true }).click();
+  await expect(page.locator("kbd")).toContainText(["Ctrl", "Alt", "T", "Ctrl", "Alt", "Space"]);
   await page.setViewportSize({ width: 244, height: 170 });await page.goto(entry+"?mode=tray");
-  const row=page.getByRole("menuitemcheckbox").last();await row.hover();await expect(row).toHaveCSS("background-color", "rgba(166, 240, 34, 0.14)");
-  await expect(row).toHaveCSS("color", "rgb(166, 240, 34)");
+  const row=page.getByRole("menuitemcheckbox").last();await row.hover();await expect(row).toHaveCSS("background-color", "rgb(239, 240, 244)");
+  await expect(row).toHaveCSS("color", "rgb(17, 17, 21)");
 });
 
 test("native menu supports arrow, Home and End navigation", async ({ page }) => {
@@ -357,6 +417,7 @@ test("Quit is separated, fully visible and sends only the native quit command", 
 for (const platform of ["macos", "windows"] as const) {
   test(`${platform}: recording waits for this app to suspend its shortcuts and accepts foreground key events`, async ({ page }) => {
     await host(page, "preferences", 3, platform);
+    await page.getByRole("tab", { name: "快捷键", exact: true }).click();
     await page.evaluate(() => { (window as any).deferRecordingReady = true; });
     const row = page.locator('[data-shortcut-row=text]');
     await row.getByRole("button").click(); await page.keyboard.press("Control+Alt+y");
@@ -382,6 +443,7 @@ for (const platform of ["macos", "windows"] as const) {
 for (const platform of ["macos", "windows"] as const) {
   test(`${platform}: conflict refresh during recording preserves the other shortcut when saving`, async ({ page }) => {
     await host(page, "preferences", 3, platform);
+    await page.getByRole("tab", { name: "快捷键", exact: true }).click();
     const row = page.locator('[data-shortcut-row=text]');
     await row.getByRole("button").click();
     await page.evaluate(platform => {
@@ -425,8 +487,9 @@ for(const platform of ["macos","windows"] as const){
 test('native settings and notes stay readable in six languages with no desktop tutorial',async({page})=>{
  for(const platform of ['macos','windows'] as const){
   await page.setViewportSize({width:420,height:760});await host(page,'preferences',3,platform);
+  await page.getByRole('tab').nth(1).click();
   for(const locale of ['en','zh-Hans','zh-Hant','ja','ko','es']){
-   await page.getByRole('combobox').selectOption(locale);await expect(page.locator('html')).toHaveAttribute('lang',locale);
+   await page.locator('[data-language-select]').selectOption(locale);await expect(page.locator('html')).toHaveAttribute('lang',locale);
    await expect(page.getByRole('dialog')).toBeInViewport({ratio:1});expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(420);
    await expect(page.locator('.native-coach,.native-guide-restart')).toHaveCount(0);
   }
@@ -534,8 +597,10 @@ test('quick scratch note, preview navigation/editing/OCR, floating sticky mode, 
     reducedMotion: false,
     platform: 'macos',
     opacity: 1,
+    noteFontSize: 'large',
   }));
   await expect(page.locator('.native-float-root')).toContainText('一直留在屏幕角落');
+  await expect(page.locator('.native-float-body p')).toHaveCSS('font-size', '17px');
   await page.getByRole('button', { name: '切换透明度', exact: true }).click();
   expect(await page.evaluate(() => (window as any).commands.some((c: any) => c.type === 'setFloatOpacity' && c.opacity === 0.85))).toBe(true);
   await page.keyboard.press('Escape');

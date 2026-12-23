@@ -10,8 +10,12 @@ export type NativeItem = {
 export type Shortcut = { key: string; control: boolean; alt: boolean; shift: boolean; meta: boolean };
 export type ShortcutTarget = "text" | "open";
 export type ShortcutChange = { target: ShortcutTarget; requested: Shortcut; replacement: Shortcut };
+export const noteFontSizes = ["small", "standard", "large"] as const;
+export type NoteFontSize = (typeof noteFontSizes)[number];
 export type AppPreferences = {
   collectImages: boolean;
+  retainNotes: boolean;
+  noteFontSize: NoteFontSize;
   textShortcut: Shortcut;
   openShortcut?: Shortcut;
   launchAtLogin?: boolean;
@@ -46,11 +50,12 @@ export type Message =
   | { type: "shortcutKey"; code: string; key: string; down: boolean; control: boolean; alt: boolean; shift: boolean; meta: boolean; repeat: boolean }
   | { type: "copied"; id: string }
   | { type: "pointer"; x: number | null; y: number | null }
+  | { type: "thumbnail"; id: string; src: string }
   | { type: "previewImage"; id: string; src: string }
   | { type: "ocrResult"; id: string; text: string; error?: string }
   | { type: "updateStatus"; value: UpdateStatus }
   | { type: "dropTarget"; active: boolean }
-  | { type: "floatNote"; item: NativeItem | null; appearance: Appearance; locale: string; reducedMotion: boolean; platform: "macos" | "windows"; opacity?: number }
+  | { type: "floatNote"; item: NativeItem | null; appearance: Appearance; locale: string; reducedMotion: boolean; platform: "macos" | "windows"; opacity?: number; noteFontSize?: NoteFontSize }
   | { type: "error"; message: string };
 export type Surface = { id: string; x: number; y: number; width: number; height: number; angle: number; opacity: number };
 export type Command =
@@ -75,6 +80,7 @@ export type Command =
   | { type: "collectText" | "dragText" | "createText" | "copyText"; text: string }
   | { type: "updateText"; id: string; text: string }
   | { type: "resizeFloat"; id: string; delta: number }
+  | { type: "resizeFloatBy"; id: string; dx: number; dy: number }
   | { type: "setFloatOpacity"; id: string; opacity: number }
   | { type: "openUrl"; url: string }
   | { type: "savePreferences"; value: AppPreferences; editingShortcut?: ShortcutTarget }

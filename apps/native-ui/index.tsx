@@ -7,11 +7,13 @@ import s from "../website/components/home.module.css";
 import { interactionCopy } from "../website/lib/interaction-copy";
 import "../website/assets/fonts/fonts.css";
 import {
+  noteFontSizes,
   send,
   type Appearance,
   type AppPreferences,
   type Message,
   type NativeItem,
+  type NoteFontSize,
   type Surface,
   type Shortcut,
   type ShortcutTarget,
@@ -28,6 +30,8 @@ const appearances: Appearance[] = ["glass", "paper", "graphite"];
 const openShortcut: Shortcut = { key: "Space", control: true, alt: true, shift: false, meta: false };
 const defaults: AppPreferences = {
   collectImages: true,
+  retainNotes: false,
+  noteFontSize: "standard",
   textShortcut: { ...openShortcut, key: "KeyT" },
   openShortcut,
   launchAtLogin: false,
@@ -94,6 +98,8 @@ function App() {
   const [arming, setArming] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [appearance, setAppearance] = useState<Appearance>("glass");
+  const [layoutMode, setLayoutMode] = useState<"fan" | "strip">("fan");
+  const [settingsTab, setSettingsTab] = useState<"general" | "appearance" | "shortcuts">("general");
   const [preferences, setPreferences] = useState(defaults);
   const [count, setCount] = useState(0);
   const [focus, setFocus] = useState(0);
@@ -117,9 +123,14 @@ function App() {
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const focusAfterRemoval = useRef(false);
   const wheel = useRef(0);
+  const floatResize = useRef<{ x: number; y: number } | null>(null);
+  const floatSection = useRef<HTMLElement>(null);
   const pointer = useRef<{ id: string; x: number; y: number; time: number } | null>(null);
   const dragged = useRef(false);
   const hostPointer = useRef<{ x: number; y: number } | null>(null);
+  const hostPointerSeen = useRef(false);
+  const suppressHoverAt = useRef<{ x: number; y: number } | null>(null);
+  const [hostPointerActive, setHostPointerActive] = useState(false);
   const wakeSurfaces = useRef<() => void>(() => {});
   const a = homeCopy[locale];
   const interaction = interactionCopy[locale];
@@ -216,18 +227,34 @@ function App() {
     if (editingPreview) editInput.current?.focus({ preventScroll: true });
     if (composing) composeInput.current?.focus({ preventScroll: true });
     wakeSurfaces.current();
-  }, [preview, editingPreview, composing, dropActive, items.length]);
+  }, [preview, editingPreview, composing, dropActive, items.length, layoutMode, focus]);
 
   function later(key: string, fn: () => void, ms: number) {
     clearTimeout(timers.current.get(key));
     timers.current.set(key, setTimeout(fn, ms));
   }
+  function clearRailHover() {
+    dial.current?.querySelectorAll<HTMLElement>("[data-arm].host-hover, .native-card-dock .native-card-action.host-hover").forEach(node => node.classList.remove("host-hover"));
+  }
   function updateHover() {
     const point = hostPointer.current;
-    const arm = point ? document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>("[data-arm]") : null;
+    if (suppressHoverAt.current) {
+      if (!point) {
+        suppressHoverAt.current = null;
+      } else if (Math.hypot(point.x - suppressHoverAt.current.x, point.y - suppressHoverAt.current.y) < 4) {
+        clearRailHover();
+        return;
+      } else {
+        suppressHoverAt.current = null;
+      }
+    }
+    const hit = point ? document.elementFromPoint(point.x, point.y) : null;
+    const arm = hit?.closest<HTMLElement>("[data-arm]") ?? null;
+    const action = hit?.closest<HTMLElement>(".native-card-dock .native-card-action") ?? null;
     dial.current?.querySelectorAll<HTMLElement>("[data-arm]").forEach(node => node.classList.toggle("host-hover", node === arm));
+    dial.current?.querySelectorAll<HTMLElement>(".native-card-dock .native-card-action").forEach(node => node.classList.toggle("host-hover", node === action));
     if (mode === "tray") {
-      const item = point ? document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>(".native-menu button") : null;
+      const item = hit?.closest<HTMLElement>(".native-menu button") ?? null;
       document.querySelectorAll<HTMLElement>(".native-menu button").forEach(node => node.classList.toggle("host-hover", node === item));
     }
   }
@@ -310,7 +337,9 @@ function App() {
         currentPreferences.current = merged;
         setPreferences(merged);
         setPlatform(message.platform);
-        setShortcutChanges(message.shortcutChanges || []);
+        const nextChanges = message.shortcutChanges || [];
+        setShortcutChanges(nextChanges);
+        if (nextChanges.length > 0) setSettingsTab("shortcuts");
         if (message.version) {
           setVersion(message.version);
           if (!__SNAPSLOT_APP_STORE__) setUpdateStatus(prev => (prev.currentVersion ? prev : { ...prev, currentVersion: message.version! }));
@@ -337,9 +366,18 @@ function App() {
         setCopied(message.id);
         later("copied", () => setCopied(""), 1400);
       } else if (message.type === "pointer") {
+        hostPointerSeen.current = true;
+        setHostPointerActive(true);
         hostPointer.current = message.x !== null && message.y !== null ? { x: message.x, y: message.y } : null;
         updateHover();
         wakeSurfaces.current();
+      } else if (message.type === "thumbnail") {
+        const item = known.current.get(message.id);
+        if (item) {
+          const updated = { ...item, preview: message.src };
+          known.current.set(item.id, updated);
+          setItems(items => items.map(note => note.id === item.id ? updated : note));
+        }
       } else if (message.type === "previewImage") {
         setFullImages(prev => ({ ...prev, [message.id]: message.src }));
         setFloatItem(prev => (prev && prev.id === message.id ? { ...prev, preview: message.src } : prev));
@@ -354,6 +392,7 @@ function App() {
         setDropActive(message.active);
       } else if (message.type === "floatNote") {
         setFloatItem(message.item);
+        setPreferences(previous => ({ ...previous, noteFontSize: message.noteFontSize ?? defaults.noteFontSize }));
         if (!message.item) {
           setOcrMap({});
           setCopied("");
@@ -460,6 +499,27 @@ function App() {
           opacity: 1,
         });
       });
+      if (node && !previewRef.current && !composingRef.current) {
+        const dialOpacity = Number(getComputedStyle(node).opacity);
+        const activeDock =
+          node.querySelector<HTMLElement>("[data-arm].host-hover .native-card-dock") ??
+          (hostPointerSeen.current ? null : node.querySelector<HTMLElement>("[data-arm]:hover .native-card-dock")) ??
+          node.querySelector<HTMLElement>("[data-arm] .native-card-dock:has(:focus-visible)");
+        if (activeDock && dialOpacity > 0.01) {
+          const r = activeDock.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0) {
+            surfaces.push({
+              id: "__action-dock",
+              x: r.x + r.width / 2,
+              y: r.y + r.height / 2,
+              width: r.width,
+              height: r.height,
+              angle: 0,
+              opacity: dialOpacity,
+            });
+          }
+        }
+      }
       const value = JSON.stringify(surfaces);
       if (value !== last) {
         last = value;
@@ -497,6 +557,32 @@ function App() {
     node.addEventListener("wheel", onWheel, { passive: false });
     return () => node.removeEventListener("wheel", onWheel);
   }, []);
+
+  useEffect(() => {
+    if (mode !== "float" || !floatItem || floatItem.kind !== "image") return;
+    const node = floatSection.current;
+    if (!node) return;
+    let lastScale = 1;
+    const onGestureStart = (event: Event) => {
+      event.preventDefault();
+      lastScale = (event as Event & { scale?: number }).scale || 1;
+    };
+    const onGestureChange = (event: Event) => {
+      event.preventDefault();
+      const scale = (event as Event & { scale?: number }).scale || 1;
+      if (lastScale > 0 && Math.abs(scale - lastScale) > 0.004) {
+        const delta = ((scale / lastScale) - 1) * 100;
+        lastScale = scale;
+        send({ type: "resizeFloat", id: floatItem.id, delta });
+      }
+    };
+    node.addEventListener("gesturestart", onGestureStart, { passive: false });
+    node.addEventListener("gesturechange", onGestureChange, { passive: false });
+    return () => {
+      node.removeEventListener("gesturestart", onGestureStart);
+      node.removeEventListener("gesturechange", onGestureChange);
+    };
+  }, [mode, floatItem?.id, floatItem?.kind]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -616,12 +702,18 @@ function App() {
     if (!settingsPanel.current) return;
     const body = settingsPanel.current.querySelector<HTMLElement>(`.${s.windowBody}`)!;
     const header = settingsPanel.current.querySelector<HTMLElement>("header")!;
-    const height = Math.ceil(header.offsetHeight + body.scrollHeight);
+    const tabs = settingsPanel.current.querySelector<HTMLElement>(".native-settings-tabs");
+    const bodyStyle = getComputedStyle(body);
+    const padY = (parseFloat(bodyStyle.paddingTop) || 0) + (parseFloat(bodyStyle.paddingBottom) || 0);
+    const gap = parseFloat(bodyStyle.rowGap || bodyStyle.gap) || 0;
+    const children = Array.from(body.children) as HTMLElement[];
+    const contentHeight = children.reduce((sum, el) => sum + el.offsetHeight, 0) + Math.max(0, children.length - 1) * gap;
+    const height = Math.ceil(header.offsetHeight + (tabs ? tabs.offsetHeight : 0) + padY + contentHeight + 4);
     if (height !== settingsHeight.current) {
       settingsHeight.current = height;
       send({ type: "resizePreferences", height });
     }
-  }, [platform, shortcutChanges, recording, recordError, locale, updateStatus.status]);
+  }, [platform, shortcutChanges, recording, recordError, locale, updateStatus.status, settingsTab]);
 
   const savePreferences = (next: AppPreferences) => send({ type: "savePreferences", value: next });
   const togglePin = () => send({ type: pinned ? "unpin" : "pin" });
@@ -682,10 +774,16 @@ function App() {
     );
   };
 
-  const remove = (item: NativeItem, index: number) => {
+  const remove = (item: NativeItem, index: number, keyboard = false) => {
     const next = items[index - 1] || items[index + 1];
     focusId.current = next?.id || "";
-    focusAfterRemoval.current = !!document.activeElement?.closest("[data-arm]");
+    focusAfterRemoval.current = keyboard && !!document.activeElement?.closest("[data-arm]");
+    if (!keyboard) {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      suppressHoverAt.current = hostPointer.current ? { ...hostPointer.current } : { x: -9999, y: -9999 };
+      clearRailHover();
+      wakeSurfaces.current();
+    }
     send({ type: "remove", id: item.id });
   };
   const select = (index: number, keyboard = false) => {
@@ -705,16 +803,20 @@ function App() {
       send({ type: "setFloatOpacity", id: item.id, opacity: next });
     };
     return (
-      <main className={`${s.page} ${s.embedded} native-page`} data-skin={appearance}>
+      <main className={`${s.page} ${s.embedded} native-page`} data-skin={appearance} data-note-font-size={preferences.noteFontSize}>
         <div className={`${s.stage} native-surface`} data-os={mac ? "mac" : "win"} data-mode="float" data-density="regular">
           {item && (
             <section
+              ref={floatSection}
               className="native-float-root"
+              data-kind={item.kind}
               aria-label={item.title}
               onWheel={event => {
                 if (item.kind !== "image") return;
+                if (!event.ctrlKey && !event.metaKey) return;
                 event.preventDefault();
-                send({ type: "resizeFloat", id: item.id, delta: event.deltaY < 0 ? 1 : -1 });
+                const delta = Math.max(-20, Math.min(20, -event.deltaY * (event.ctrlKey ? 1.5 : 0.45)));
+                if (Math.abs(delta) >= 0.25) send({ type: "resizeFloat", id: item.id, delta });
               }}
             >
               <header
@@ -724,9 +826,12 @@ function App() {
                 }}
                 onDoubleClick={() => send({ type: "closeFloat", id: item.id })}
               >
-                <span className="native-float-title">{item.title}</span>
+                <span className="native-float-title">
+                  <i className="native-float-dot" aria-hidden="true" />
+                  <span>{item.title}</span>
+                </span>
                 <span className="native-float-controls">
-                  <button type="button" title={nc.floatOpacity} aria-label={nc.floatOpacity} onClick={cycleOpacity}>
+                  <button type="button" className="native-float-opacity" title={nc.floatOpacity} aria-label={nc.floatOpacity} onClick={cycleOpacity}>
                     {Math.round(floatOpacity * 100)}%
                   </button>
                   <button type="button" title={nc.copy} aria-label={nc.copy} onClick={() => send({ type: "copy", id: item.id })}>
@@ -755,7 +860,7 @@ function App() {
               <div
                 className="native-float-body"
                 onPointerDown={event => {
-                  if (item.kind === "image" && event.button === 0 && !(event.target as HTMLElement).closest(".native-float-ocr")) {
+                  if (item.kind === "image" && event.button === 0 && !(event.target as HTMLElement).closest(".native-float-ocr, .native-float-resize")) {
                     send({ type: "moveFloat", id: item.id });
                   }
                 }}
@@ -776,6 +881,31 @@ function App() {
                 )}
                 {copied === item.id && <span className="native-float-copied">{a.stage.copied}</span>}
               </div>
+              <span
+                className="native-float-resize"
+                aria-hidden="true"
+                onPointerDown={event => {
+                  if (event.button !== 0) return;
+                  event.stopPropagation();
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  floatResize.current = { x: event.screenX, y: event.screenY };
+                }}
+                onPointerMove={event => {
+                  const prev = floatResize.current;
+                  if (!prev) return;
+                  const dx = event.screenX - prev.x;
+                  const dy = event.screenY - prev.y;
+                  if (dx === 0 && dy === 0) return;
+                  floatResize.current = { x: event.screenX, y: event.screenY };
+                  send({ type: "resizeFloatBy", id: item.id, dx, dy });
+                }}
+                onPointerUp={() => {
+                  floatResize.current = null;
+                }}
+                onPointerCancel={() => {
+                  floatResize.current = null;
+                }}
+              />
             </section>
           )}
         </div>
@@ -786,6 +916,14 @@ function App() {
   const reach = wide ? 2.2 : 1.25;
   const previewIndex = preview ? items.findIndex(item => item.id === preview.id) : -1;
   const previewOcr = preview ? ocrMap[preview.id] : undefined;
+  const anyOcrLoading = Object.values(ocrMap).some(entry => entry.loading);
+  const mascotState: "scan" | "happy" | "pinned" | "idle" = anyOcrLoading
+    ? "scan"
+    : fresh.length > 0 || !!copied
+      ? "happy"
+      : pinned
+        ? "pinned"
+        : "idle";
   const updateSubtitle =
     updateStatus.status === "checking"
       ? nc.checkingUpdates
@@ -800,8 +938,8 @@ function App() {
               : "";
 
   return (
-    <main className={`${s.page} ${s.embedded} native-page`} data-skin={appearance}>
-      <div className={`${s.stage} native-surface`} data-os={mac ? "mac" : "win"} data-mode={mode} data-density="regular">
+    <main className={`${s.page} ${s.embedded} native-page`} data-skin={appearance} data-note-font-size={preferences.noteFontSize}>
+      <div className={`${s.stage} native-surface`} data-os={mac ? "mac" : "win"} data-mode={mode} data-density="regular" data-host-pointer={hostPointerActive || undefined}>
         {mode === "tray" ? (
           <div className={`${s.trayMenu} native-menu`} role="menu" aria-label="RimNote" onKeyDown={navigateMenu}>
             <button role="menuitem" onClick={() => send({ type: "openPreferences" })}>
@@ -859,7 +997,10 @@ function App() {
               ) : (
                 <span className={s.mark} style={{ width: 20, height: 20 }} aria-hidden="true" />
               )}
-              <span>{a.settings.title}</span>
+              <span className="native-window-title">
+                {mac && <span className={s.mark} style={{ width: 18, height: 18 }} aria-hidden="true" />}
+                {a.settings.title}
+              </span>
               {!mac && (
                 <span className="native-window-controls">
                   <button className="native-minimize" onClick={() => send({ type: "minimizePreferences" })} aria-label={shortcutCopy[locale].minimize}>
@@ -871,108 +1012,165 @@ function App() {
                 </span>
               )}
             </header>
+            <div className="native-settings-tabs" role="tablist" aria-label={a.settings.title}>
+              {(["general", "appearance", "shortcuts"] as const).map(tab => (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  aria-selected={settingsTab === tab}
+                  className={settingsTab === tab ? "is-active" : ""}
+                  onClick={() => setSettingsTab(tab)}
+                >
+                  {nc.settingsTabs[tab]}
+                  {tab === "shortcuts" && shortcutChanges.length > 0 && <span className="native-tab-dot" aria-hidden="true" />}
+                </button>
+              ))}
+            </div>
             <div className={s.windowBody}>
-              <div className={s.row} data-settings-row>
-                <span>
-                  {a.menu.intake}
-                  <small>{a.settings.intakeHint}</small>
-                </span>
-                <Toggle on={preferences.collectImages} label={a.menu.intake} onChange={() => savePreferences({ ...preferences, collectImages: !preferences.collectImages })} />
-              </div>
-              <div className={s.row} data-settings-row>
-                <span>
-                  {a.menu.pin}
-                  <small>{a.settings.pinHint}</small>
-                </span>
-                <Toggle on={pinned} label={a.menu.pin} onChange={togglePin} />
-              </div>
-              <div className={s.row} data-settings-row>
-                <span>
-                  {nc.launchAtLogin}
-                  <small>{nc.launchAtLoginHint}</small>
-                </span>
-                <Toggle
-                  on={!!preferences.launchAtLogin}
-                  label={nc.launchAtLogin}
-                  onChange={() => savePreferences({ ...preferences, launchAtLogin: !preferences.launchAtLogin })}
-                />
-              </div>
-              {mac && (
-                <div className={s.row} data-settings-row>
-                  <span>
-                    {nc.showInDock}
-                    <small>{nc.showInDockHint}</small>
-                  </span>
-                  <Toggle
-                    on={preferences.showInDock !== false}
-                    label={nc.showInDock}
-                    onChange={() => savePreferences({ ...preferences, showInDock: preferences.showInDock === false })}
-                  />
+              {settingsTab === "general" && (
+                <>
+                  <div className="native-settings-group">
+                    <div className={s.row} data-settings-row>
+                      <span>
+                        {a.menu.intake}
+                        <small>{a.settings.intakeHint}</small>
+                      </span>
+                      <Toggle on={preferences.collectImages} label={a.menu.intake} onChange={() => savePreferences({ ...preferences, collectImages: !preferences.collectImages })} />
+                    </div>
+                    <div className={s.row} data-settings-row>
+                      <span>
+                        {a.menu.pin}
+                        <small>{a.settings.pinHint}</small>
+                      </span>
+                      <Toggle on={pinned} label={a.menu.pin} onChange={togglePin} />
+                    </div>
+                    <div className={s.row} data-settings-row data-retain-notes>
+                      <span>
+                        {nc.retainNotes}
+                        <small>{nc.retainNotesHint}</small>
+                      </span>
+                      <Toggle on={preferences.retainNotes} label={nc.retainNotes} onChange={() => savePreferences({ ...preferences, retainNotes: !preferences.retainNotes })} />
+                    </div>
+                  </div>
+                  <div className="native-settings-group">
+                    <div className={s.row} data-settings-row>
+                      <span>
+                        {nc.launchAtLogin}
+                        <small>{nc.launchAtLoginHint}</small>
+                      </span>
+                      <Toggle
+                        on={!!preferences.launchAtLogin}
+                        label={nc.launchAtLogin}
+                        onChange={() => savePreferences({ ...preferences, launchAtLogin: !preferences.launchAtLogin })}
+                      />
+                    </div>
+                    {mac && (
+                      <div className={s.row} data-settings-row>
+                        <span>
+                          {nc.showInDock}
+                          <small>{nc.showInDockHint}</small>
+                        </span>
+                        <Toggle
+                          on={preferences.showInDock !== false}
+                          label={nc.showInDock}
+                          onChange={() => savePreferences({ ...preferences, showInDock: preferences.showInDock === false })}
+                        />
+                      </div>
+                    )}
+                  </div>
+                  <div className="native-settings-group">
+                    <div className={s.row} data-settings-row>
+                      <span>{fill(a.settings.count, count)}</span>
+                      <button className={s.danger} disabled={!count} onClick={() => send({ type: "clearNotes" })}>
+                        {a.settings.clear}
+                      </button>
+                    </div>
+                    {!__SNAPSLOT_APP_STORE__ && <div className={s.row} data-settings-row data-update-row>
+                      <span>
+                        {nc.updates}
+                        {updateSubtitle && <small>{updateSubtitle}</small>}
+                      </span>
+                      <span className="native-update-group">
+                        {updateStatus.status === "available" && updateStatus.releaseUrl ? (
+                          <button
+                            className="native-update-btn native-update-primary"
+                            onClick={() => send({ type: "openUrl", url: updateStatus.releaseUrl! })}
+                          >
+                            {nc.downloadUpdate}
+                          </button>
+                        ) : (
+                          <button
+                            className="native-update-btn"
+                            disabled={updateStatus.status === "checking"}
+                            onClick={() => {
+                              setUpdateStatus(prev => ({ ...prev, status: "checking" }));
+                              send({ type: "checkUpdates" });
+                            }}
+                          >
+                            {updateStatus.status === "checking" ? nc.checkingUpdates : nc.checkUpdates}
+                          </button>
+                        )}
+                      </span>
+                    </div>}
+                    {__SNAPSLOT_APP_STORE__ && <div className={s.row} data-settings-row><span>{nc.updates}</span><span>v{version}</span></div>}
+                    {platform === "macos" && <div className={s.row} data-settings-row><span>{privacyCopy[locale].title}</span><button type="button" className="native-update-btn" onClick={() => send({ type: "openPrivacy" })}>{privacyCopy[locale].title}</button></div>}
+                  </div>
+                </>
+              )}
+              {settingsTab === "appearance" && (
+                <>
+                  <div className="native-settings-group native-skin-picker-group">
+                    <div className="native-skin-picker-head">{a.settings.look}</div>
+                    <div className="native-skin-cards">
+                      {appearances.map((option, index) => (
+                        <button
+                          key={option}
+                          type="button"
+                          className={`native-skin-card ${appearance === option ? "is-selected" : ""}`}
+                          data-swatch={option}
+                          onClick={() => send({ type: "setAppearance", value: option })}
+                          aria-label={a.skins[index]}
+                          aria-pressed={appearance === option}
+                        >
+                          <span className="native-skin-preview" data-swatch-preview={option} aria-hidden="true" />
+                          <span className="native-skin-label">{a.skins[index]}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="native-settings-group">
+                    <label className={s.row} data-settings-row>
+                      <span>{nc.noteFontSize}</span>
+                      <select
+                        className={s.select}
+                        data-font-size-select
+                        value={preferences.noteFontSize}
+                        onChange={event => savePreferences({ ...preferences, noteFontSize: event.target.value as NoteFontSize })}
+                      >
+                        {noteFontSizes.map(size => <option key={size} value={size}>{nc.noteFontSizes[size]}</option>)}
+                      </select>
+                    </label>
+                    <label className={s.row} data-settings-row>
+                      <span>{a.settings.language}</span>
+                      <select className={s.select} data-language-select value={locale} onChange={event => send({ type: "setLocale", value: event.target.value })}>
+                        {locales.map(value => (
+                          <option key={value} value={value} lang={value}>
+                            {localeNames[value]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                </>
+              )}
+              {settingsTab === "shortcuts" && (
+                <div className="native-settings-group">
+                  {shortcutRow("text", __SNAPSLOT_APP_STORE__ ? nc.collectCopiedText : a.settings.pinText, preferences.textShortcut)}
+                  {__SNAPSLOT_APP_STORE__ && <p className="native-collection-hint">{nc.collectCopiedTextHint}</p>}
+                  {shortcutRow("open", a.settings.openNotes, preferences.openShortcut || openShortcut)}
                 </div>
               )}
-              <div className={s.row} data-settings-row>
-                <span>{a.settings.look}</span>
-                <span className={s.miniSkins}>
-                  {appearances.map((option, index) => (
-                    <button
-                      key={option}
-                      className={`${s.miniSkin} ${appearance === option ? s.miniSkinOn : ""}`}
-                      data-swatch={option}
-                      onClick={() => send({ type: "setAppearance", value: option })}
-                      aria-label={a.skins[index]}
-                      aria-pressed={appearance === option}
-                    />
-                  ))}
-                </span>
-              </div>
-              <label className={s.row} data-settings-row>
-                <span>{a.settings.language}</span>
-                <select className={s.select} value={locale} onChange={event => send({ type: "setLocale", value: event.target.value })}>
-                  {locales.map(value => (
-                    <option key={value} value={value} lang={value}>
-                      {localeNames[value]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {shortcutRow("text", __SNAPSLOT_APP_STORE__ ? nc.collectCopiedText : a.settings.pinText, preferences.textShortcut)}
-              {__SNAPSLOT_APP_STORE__ && <p className="native-collection-hint">{nc.collectCopiedTextHint}</p>}
-              {shortcutRow("open", a.settings.openNotes, preferences.openShortcut || openShortcut)}
-              <div className={s.row} data-settings-row>
-                <span>{fill(a.settings.count, count)}</span>
-                <button className={s.danger} disabled={!count} onClick={() => send({ type: "clearNotes" })}>
-                  {a.settings.clear}
-                </button>
-              </div>
-              {!__SNAPSLOT_APP_STORE__ && <div className={s.row} data-settings-row data-update-row>
-                <span>
-                  {nc.updates}
-                  {updateSubtitle && <small>{updateSubtitle}</small>}
-                </span>
-                <span className="native-update-group">
-                  {updateStatus.status === "available" && updateStatus.releaseUrl ? (
-                    <button
-                      className="native-update-btn native-update-primary"
-                      onClick={() => send({ type: "openUrl", url: updateStatus.releaseUrl! })}
-                    >
-                      {nc.downloadUpdate}
-                    </button>
-                  ) : (
-                    <button
-                      className="native-update-btn"
-                      disabled={updateStatus.status === "checking"}
-                      onClick={() => {
-                        setUpdateStatus(prev => ({ ...prev, status: "checking" }));
-                        send({ type: "checkUpdates" });
-                      }}
-                    >
-                      {updateStatus.status === "checking" ? nc.checkingUpdates : nc.checkUpdates}
-                    </button>
-                  )}
-                </span>
-              </div>}
-              {__SNAPSLOT_APP_STORE__ && <div className={s.row} data-settings-row><span>{nc.updates}</span><span>v{version}</span></div>}
-              {platform === "macos" && <div className={s.row} data-settings-row><button type="button" className="native-update-btn" onClick={() => send({ type: "openPrivacy" })}>{privacyCopy[locale].title}</button></div>}
             </div>
           </section>
         ) : (
@@ -980,12 +1178,77 @@ function App() {
             <div className={`${s.edgeGlow} ${arming || dropActive ? s.edgeArming : ""}`} aria-hidden="true">
               <i />
             </div>
-            {dropActive && (
-              <div className="native-drop-banner" role="status" aria-live="polite">
-                <span>{nc.dropHint}</span>
+            {(expanded || dropActive) && !preview && !composing && (
+              <div
+                className={`native-rim-pill ${dropActive ? "is-drop native-drop-banner" : ""}`}
+                data-native-region="__rim-pill"
+                data-state={mascotState}
+                data-pinned={pinned || undefined}
+                role="region"
+                aria-label="RimNote"
+              >
+                <button
+                  type="button"
+                  className="native-rim-mascot"
+                  onClick={togglePin}
+                  aria-pressed={pinned}
+                  aria-label={a.menu.pin}
+                  title={a.menu.pin}
+                >
+                  <img src={`brand/mascot/${mascotState}.png`} alt="" draggable={false} />
+                </button>
+                {dropActive ? (
+                  <span className="native-rim-status" role="status" aria-live="polite">{nc.dropHint}</span>
+                ) : items.length === 0 ? (
+                  <span className="native-rim-status">{a.stage.empty}</span>
+                ) : items.length > 1 ? (
+                  <span className="native-rim-counter" data-native-counter data-note-index aria-hidden="true">
+                    <b>{focus + 1}</b>
+                    <i> / </i>
+                    <span>{items.length}</span>
+                  </span>
+                ) : (
+                  <span className="native-rim-status">RimNote</span>
+                )}
+                {items.length > 1 && !dropActive && (
+                  <button
+                    type="button"
+                    className="native-rim-view-btn"
+                    onClick={() => setLayoutMode(mode => (mode === "fan" ? "strip" : "fan"))}
+                    aria-pressed={layoutMode === "strip"}
+                    aria-label={layoutMode === "fan" ? nc.layoutStrip : nc.layoutFan}
+                    title={layoutMode === "fan" ? nc.layoutStrip : nc.layoutFan}
+                  >
+                    {layoutMode === "fan" ? (
+                      <svg viewBox="0 0 18 14" width="15" height="12" fill="none" aria-hidden="true">
+                        <rect x="1.5" y="3" width="4.2" height="8" rx="1.4" stroke="currentColor" strokeWidth="1.4" />
+                        <rect x="6.9" y="2" width="4.2" height="10" rx="1.4" fill="currentColor" />
+                        <rect x="12.3" y="3" width="4.2" height="8" rx="1.4" stroke="currentColor" strokeWidth="1.4" />
+                      </svg>
+                    ) : (
+                      <svg viewBox="0 0 18 14" width="15" height="12" fill="none" aria-hidden="true">
+                        <rect x="1.5" y="4" width="4" height="7" rx="1.2" transform="rotate(-14 3.5 7.5)" stroke="currentColor" strokeWidth="1.35" />
+                        <rect x="7" y="2" width="4" height="8.5" rx="1.3" fill="currentColor" />
+                        <rect x="12.5" y="4" width="4" height="7" rx="1.2" transform="rotate(14 14.5 7.5)" stroke="currentColor" strokeWidth="1.35" />
+                      </svg>
+                    )}
+                  </button>
+                )}
+                {!dropActive && (
+                  <button
+                    type="button"
+                    className={`native-quick-trigger ${items.length === 0 ? "native-empty-add" : ""}`}
+                    data-native-region="__compose-trigger"
+                    aria-label={nc.quickNote}
+                    title={`${nc.quickNote} (N)`}
+                    onClick={openComposer}
+                  >
+                    <span>+</span>
+                  </button>
+                )}
               </div>
             )}
-            <div ref={dial} className={`${s.dial} ${expanded ? s.dialOpen : ""} ${arming ? s.dialArming : ""}`} role="list" aria-label={a.stage.list} inert={!expanded} aria-hidden={!expanded}>
+            <div ref={dial} className={`${s.dial} ${expanded ? s.dialOpen : ""} ${arming ? s.dialArming : ""}`} data-layout={layoutMode} role="list" aria-label={a.stage.list} inert={!expanded} aria-hidden={!expanded}>
               {items.map((item, index) => {
                 const d = index - focus;
                 const hidden = Math.abs(d) > reach;
@@ -1074,7 +1337,7 @@ function App() {
                           else if (event.key === "End" && index < items.length - 1) select(items.length - 1, true);
                           else if (event.key === "ArrowRight" && index < items.length - 1) select(index + 1, true);
                           else if (event.key === "ArrowLeft" && index > 0) select(index - 1, true);
-                          else if (event.key === "Delete" || event.key === "Backspace") remove(item, index);
+                          else if (event.key === "Delete" || event.key === "Backspace") remove(item, index, true);
                           else return;
                           event.preventDefault();
                         }}
@@ -1096,63 +1359,39 @@ function App() {
                           {a.stage.copied}
                         </span>
                       </Face>
-                      <button
-                        className="native-float-btn native-card-action"
-                        aria-label={nc.float}
-                        title={nc.float}
-                        tabIndex={-1}
-                        onClick={() => floatNote(item)}
-                      >
-                        <svg viewBox="0 0 20 20" width="13" height="13" fill="none" aria-hidden="true">
-                          <rect x="3" y="5" width="10" height="10" rx="2" stroke="currentColor" strokeWidth="1.6" />
-                          <path d="M9 3h6a2 2 0 0 1 2 2v6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                        </svg>
-                      </button>
-                      <button
-                        className={`${s.enlarge} native-card-action native-enlarge-btn`}
-                        aria-label={interaction.zoom}
-                        title={interaction.zoom}
-                        onClick={event => enlarge(item, event.currentTarget)}
-                        tabIndex={d === 0 ? 0 : -1}
-                      >
-                        <svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true">
-                          <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
-                          <path d="m13 13 4 4M6 8.5h5M8.5 6v5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                        </svg>
-                      </button>
-                      <button className={s.remove} aria-label={a.stage.remove} tabIndex={-1} onClick={() => remove(item, index)}>
-                        ×
-                      </button>
+                      <div className="native-card-dock">
+                        <button
+                          className="native-float-btn native-card-action"
+                          aria-label={nc.float}
+                          title={`${nc.float} (F)`}
+                          tabIndex={-1}
+                          onClick={() => floatNote(item)}
+                        >
+                          <svg viewBox="0 0 20 20" width="14" height="14" fill="none" aria-hidden="true">
+                            <rect x="2.25" y="3.5" width="15.5" height="13" rx="2.6" stroke="currentColor" strokeWidth="1.5" />
+                            <rect x="9.5" y="9" width="6.25" height="5.25" rx="1.35" fill="currentColor" />
+                          </svg>
+                        </button>
+                        <button
+                          className={`${s.enlarge} native-card-action native-enlarge-btn`}
+                          aria-label={interaction.zoom}
+                          title={`${interaction.zoom} (Space)`}
+                          onClick={event => enlarge(item, event.currentTarget)}
+                          tabIndex={d === 0 ? 0 : -1}
+                        >
+                          <svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true">
+                            <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                            <path d="m13 13 4 4M6 8.5h5M8.5 6v5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                          </svg>
+                        </button>
+                        <button className={`${s.remove} native-card-action native-remove-btn`} aria-label={a.stage.remove} title={a.stage.remove} tabIndex={-1} onClick={() => remove(item, index, false)}>
+                          ×
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );
               })}
-              {!items.length && !composing && (
-                <div className="native-empty-wrap" data-native-region="__empty-wrap">
-                  <span>{a.stage.empty}</span>
-                  <button type="button" className="native-empty-add" onClick={openComposer}>
-                    + {nc.quickNote}
-                  </button>
-                </div>
-              )}
-              {items.length > 1 && (
-                <p className={s.counter} data-native-counter data-note-index aria-hidden="true">
-                  {focus + 1} / {items.length}
-                </p>
-              )}
-              {items.length > 0 && expanded && !preview && !composing && (
-                <button
-                  type="button"
-                  className="native-quick-trigger"
-                  data-native-region="__compose-trigger"
-                  aria-label={nc.quickNote}
-                  title={`${nc.quickNote} (N)`}
-                  onClick={openComposer}
-                >
-                  <span>+</span>
-                  <span>{nc.quickNote}</span>
-                </button>
-              )}
             </div>
           </>
         )}

@@ -57,8 +57,16 @@ A successful compile or browser run does not establish physical-machine behavior
    Minimize settings, then open Settings from the status menu: the same window must
    restore, become key and activate the app. A fresh image must not replay its
    entrance or drop opacity when its temporary arrival marker expires.
-   Appearance/language/collection survive restart; session notes do not. Closing
-   settings, receiving notes and dragging preserve pinning.
+   Set note text size to Small in Settings. Verify that the card fits more text and
+   that reading, editing, and floating notes use the chosen size. Restart and verify
+   that Small stays selected, then switch to Large and back to Standard.
+   Appearance, language and collection preferences survive restart. Leave “Keep notes
+   after quit” off and verify an empty session on restart. Turn it on with both a screenshot
+   and a text note present, edit the text, delete another note, then quit and reopen.
+   Verify order, the edited text, image preview/copy and no return of the deleted note.
+   Repeat with 31 notes to verify the oldest stays evicted. Clear all and restart, then
+   turn the option off with a note present and verify the next session is empty.
+   Closing settings, receiving notes and dragging preserve pinning.
    With settings foreground, background and minimized, move below the unpinned fan:
    notes must dismiss while settings remains available. Repeat while pinned to
    confirm notes remain visible. Reveal again at the edge while settings exists.

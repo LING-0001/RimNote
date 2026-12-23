@@ -26,8 +26,13 @@ internal sealed record AppPreferences
     public Shortcut OpenShortcut {get;init;}
     public bool LaunchAtLogin {get;init;}
     public bool ShowInDock {get;init;}
-    [JsonConstructor]public AppPreferences(bool collectImages,Shortcut textShortcut,Shortcut? openShortcut=null,bool launchAtLogin=false,bool showInDock=true)
-    {CollectImages=collectImages;TextShortcut=textShortcut;OpenShortcut=openShortcut??Shortcut.Open;LaunchAtLogin=launchAtLogin;ShowInDock=showInDock;}
+    public bool RetainNotes {get;init;}
+    public string NoteFontSize {get;}
+    [JsonConstructor]public AppPreferences(bool collectImages,Shortcut textShortcut,Shortcut? openShortcut=null,bool launchAtLogin=false,bool showInDock=true,bool retainNotes=false,string? noteFontSize=null)
+    {
+        CollectImages=collectImages;TextShortcut=textShortcut;OpenShortcut=openShortcut??Shortcut.Open;LaunchAtLogin=launchAtLogin;ShowInDock=showInDock;RetainNotes=retainNotes;
+        NoteFontSize = noteFontSize is "small" or "large" ? noteFontSize : "standard";
+    }
     public static AppPreferences Default=>new(true,new("KeyT"));
     public void Validate()
     {
@@ -51,7 +56,9 @@ internal sealed class PreferencesStore
             var opening=root.TryGetProperty("openShortcut",out var open)?JsonSerializer.Deserialize<Shortcut>(open.GetRawText(),Json):null;
             bool launch=root.TryGetProperty("launchAtLogin",out var launchProp)&&launchProp.ValueKind is JsonValueKind.True or JsonValueKind.False?launchProp.GetBoolean():false;
             bool dock=root.TryGetProperty("showInDock",out var dockProp)&&dockProp.ValueKind is JsonValueKind.True or JsonValueKind.False?dockProp.GetBoolean():true;
-            var value=new AppPreferences(intake,text??AppPreferences.Default.TextShortcut,opening,launch,dock);value.Validate();Value=value;
+            bool retain=root.TryGetProperty("retainNotes",out var retention)&&retention.ValueKind==JsonValueKind.True;
+            var noteFontSize = root.TryGetProperty("noteFontSize", out var size) && size.ValueKind == JsonValueKind.String ? size.GetString() : null;
+            var value=new AppPreferences(intake,text??AppPreferences.Default.TextShortcut,opening,launch,dock,retain,noteFontSize);value.Validate();Value=value;
         }
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException or InvalidOperationException){}
     }

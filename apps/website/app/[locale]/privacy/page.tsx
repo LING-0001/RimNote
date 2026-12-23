@@ -86,15 +86,15 @@ export default async function PrivacyPage({
         badge: "RimNote",
       }}
       theme={{
-        appearance: "dark",
-        accent: "#a6f022",
-        accentDark: "#a6f022",
-        accentSoft: "rgba(166, 240, 34, 0.12)",
-        accentSoftDark: "rgba(166, 240, 34, 0.12)",
-        accentBorder: "rgba(166, 240, 34, 0.28)",
-        accentBorderDark: "rgba(166, 240, 34, 0.28)",
-        glow: "rgba(166, 240, 34, 0.12)",
-        glowDark: "rgba(166, 240, 34, 0.12)",
+        appearance: "light",
+        accent: "#111115",
+        accentDark: "#f7f7fa",
+        accentSoft: "rgba(17, 17, 24, 0.06)",
+        accentSoftDark: "rgba(255, 255, 255, 0.1)",
+        accentBorder: "rgba(17, 17, 24, 0.14)",
+        accentBorderDark: "rgba(255, 255, 255, 0.18)",
+        glow: "rgba(206, 222, 246, 0.24)",
+        glowDark: "rgba(255, 255, 255, 0.08)",
       }}
       skipLabel={skipLabel[currentLocale]}
       bodyAriaLabel={copy.title}

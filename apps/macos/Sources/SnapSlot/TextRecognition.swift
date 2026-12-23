@@ -4,6 +4,7 @@ import ImageIO
 
 enum TextRecognition {
     private static let queue = DispatchQueue(label: "app.snapslot.ocr", qos: .userInitiated)
+    private static let preferredLanguages = ["zh-Hans", "en-US", "zh-Hant", "ja-JP", "ko-KR", "es-ES"]
 
     static func recognize(fileURL: URL, completion: @escaping (Result<String, Error>) -> Void) {
         queue.async {
@@ -17,7 +18,12 @@ enum TextRecognition {
             let request = VNRecognizeTextRequest()
             request.recognitionLevel = .accurate
             request.usesLanguageCorrection = true
-            request.automaticallyDetectsLanguage = true
+            // Explicit language priority avoids 30-40s Vision auto-detect stalls on macOS while keeping CJK + Latin accuracy.
+            request.automaticallyDetectsLanguage = false
+            if let supported = try? request.supportedRecognitionLanguages() {
+                let filtered = preferredLanguages.filter { supported.contains($0) }
+                if !filtered.isEmpty { request.recognitionLanguages = filtered }
+            }
             let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
             do {
                 try handler.perform([request])

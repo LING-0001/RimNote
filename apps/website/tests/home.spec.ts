@@ -339,9 +339,9 @@ test('touch swipes turn notes while vertical touch movement stays inside the not
 test('common theme reaches the portal menu and footer metadata shares one column',async({page})=>{
  await page.goto('/zh-Hans/');await page.getByRole('button',{name:/^选择语言:/}).click();
  const current=page.getByRole('menuitem',{name:'简体中文',exact:true}),hover=page.getByRole('menuitem',{name:'繁體中文',exact:true});
- await expect(current).toHaveCSS('color','rgb(166, 240, 34)');await hover.hover();await expect(hover).toHaveCSS('background-color','rgba(166, 240, 34, 0.14)');
+ await expect(current).toHaveCSS('color','rgb(17, 17, 21)');await hover.hover();await expect(hover).toHaveCSS('background-color','rgba(17, 17, 24, 0.07)');
  await page.keyboard.press('Escape');await expect(page.locator('[class*=coachStep]')).toHaveText('1/4');
- const brand=(await page.locator('.ss-footer .ll-brand').boundingBox())!,copyright=(await page.locator('.ss-footer .ss-copyright').boundingBox())!;expect(copyright.x).toBe(brand.x);expect(copyright.y).toBeGreaterThan(brand.y+brand.height);
+ const brand=(await page.locator('.ss-footer .ss-footer-brand-meta strong').boundingBox())!,copyright=(await page.locator('.ss-footer .ss-footer-brand-meta span').boundingBox())!;expect(copyright.x).toBeGreaterThanOrEqual(brand.x);expect(Math.abs((copyright.y+copyright.height/2)-(brand.y+brand.height/2))).toBeLessThanOrEqual(12);
 });
 test('notes start unpinned; dwelling at the desktop edge is the first guide step',async({page})=>{
  await page.goto('/zh-Hans/');await page.getByRole('button',{name:'macOS',exact:true}).click();

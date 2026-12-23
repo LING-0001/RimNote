@@ -36,23 +36,33 @@ public enum PreferencesError: LocalizedError {
         }
     }
 }
+public enum NoteFontSize: String, Codable {
+    case small, standard, large
+}
+
 public struct AppPreferences: Codable, Equatable {
     public var collectImages: Bool
     public var textShortcut: Shortcut
     public var openShortcut: Shortcut
     public var launchAtLogin: Bool
     public var showInDock: Bool
+    public var retainNotes: Bool
+    public var noteFontSize: NoteFontSize
     public init(
         collectImages: Bool = true,
         textShortcut: Shortcut = Shortcut(key:"KeyT"),
         openShortcut: Shortcut = .open,
         launchAtLogin: Bool = false,
-        showInDock: Bool = true
+        showInDock: Bool = true,
+        retainNotes: Bool = false,
+        noteFontSize: NoteFontSize = .standard
     ) {
         self.collectImages=collectImages; self.textShortcut=textShortcut; self.openShortcut=openShortcut
         self.launchAtLogin=launchAtLogin; self.showInDock=showInDock
+        self.retainNotes = retainNotes
+        self.noteFontSize = noteFontSize
     }
-    private enum CodingKeys:String,CodingKey {case collectImages,collectScreenshots,textShortcut,openShortcut,launchAtLogin,showInDock}
+    private enum CodingKeys:String,CodingKey {case collectImages,collectScreenshots,textShortcut,openShortcut,launchAtLogin,showInDock,retainNotes,noteFontSize}
     public init(from decoder:Decoder) throws {
         let values=try decoder.container(keyedBy:CodingKeys.self)
         guard values.contains(.collectImages) || values.contains(.collectScreenshots) else{throw DecodingError.keyNotFound(CodingKeys.collectImages,.init(codingPath:decoder.codingPath,debugDescription:"Missing image intake preference"))}
@@ -61,6 +71,8 @@ public struct AppPreferences: Codable, Equatable {
         openShortcut=try values.decodeIfPresent(Shortcut.self,forKey:.openShortcut) ?? .open
         launchAtLogin=try values.decodeIfPresent(Bool.self,forKey:.launchAtLogin) ?? false
         showInDock=try values.decodeIfPresent(Bool.self,forKey:.showInDock) ?? true
+        retainNotes = try values.decodeIfPresent(Bool.self, forKey: .retainNotes) ?? false
+        noteFontSize = (try? values.decode(NoteFontSize.self, forKey: .noteFontSize)) ?? .standard
     }
     public func encode(to encoder:Encoder) throws {
         var values=encoder.container(keyedBy:CodingKeys.self)
@@ -68,6 +80,8 @@ public struct AppPreferences: Codable, Equatable {
         try values.encode(openShortcut,forKey:.openShortcut)
         try values.encode(launchAtLogin,forKey:.launchAtLogin)
         try values.encode(showInDock,forKey:.showInDock)
+        try values.encode(retainNotes, forKey: .retainNotes)
+        try values.encode(noteFontSize, forKey: .noteFontSize)
     }
     public func validate() throws {
         try textShortcut.validate();try openShortcut.validate()

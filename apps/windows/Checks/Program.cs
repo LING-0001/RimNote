@@ -6,6 +6,42 @@ using SnapSlot;
 
 static void Check(bool value,string description){if(!value)throw new Exception(description);Console.WriteLine("PASS: "+description);}
 static void Reject(Action action){try{action();}catch(ArgumentException){return;}catch(System.Text.Json.JsonException){return;}throw new Exception("Expected rejection");}
+static void CheckRetention(string root, PreferencesStore preferences)
+{
+    var sessions = Path.Combine(root, "Sessions");
+    var store = new SessionStorage(sessions, preferences.Value.RetainNotes);
+    SavedNote Create(string fileName, string contents)
+    {
+        File.WriteAllText(Path.Combine(store.DirectoryPath, fileName), contents);
+        return new SavedNote(Guid.NewGuid(), fileName, fileName, "Display", "Hash", null, null);
+    }
+
+    var text = Create("note.txt", "你好\nFull text");
+    var image = Create("screenshot.png", "");
+    byte[] png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRhoAAAAASUVORK5CYII=");
+    File.WriteAllBytes(Path.Combine(store.DirectoryPath, image.FileName), png);
+    var removed = Create("remove.txt", "Removed");
+    store.ConfigureRetention(true, new[] { text, image, removed }, () => preferences.Save(preferences.Value with { RetainNotes = true }));
+    var reopened = new SessionStorage(sessions, preferences.Value.RetainNotes);
+    Check(reopened.RestoredNotes.SequenceEqual(new[] { text, image, removed }), "Enabling retention saves present notes in order");
+    reopened.Save(new[] { text, image });
+    Check(File.Exists(Path.Combine(reopened.DirectoryPath, removed.FileName)), "Removing a note preserves the current drag export");
+    reopened = new SessionStorage(sessions, true);
+    Check(reopened.RestoredNotes.SequenceEqual(new[] { text, image }) &&
+          File.ReadAllText(Path.Combine(reopened.DirectoryPath, text.FileName)) == "你好\nFull text" &&
+          File.ReadAllBytes(Path.Combine(reopened.DirectoryPath, image.FileName)).SequenceEqual(png) &&
+          !File.Exists(Path.Combine(reopened.DirectoryPath, removed.FileName)), "Text and screenshot files survive restart, while removed notes do not return");
+    File.Delete(Path.Combine(reopened.DirectoryPath, image.FileName));
+    reopened = new SessionStorage(sessions, true);
+    Check(reopened.RestoredNotes.SequenceEqual(new[] { text }), "A missing screenshot is skipped");
+    reopened.Save(Array.Empty<SavedNote>());
+    reopened = new SessionStorage(sessions, true);
+    Check(reopened.RestoredNotes.Count == 0, "Clearing the retained session survives restart");
+    reopened.ConfigureRetention(false, Array.Empty<SavedNote>(), () => preferences.Save(preferences.Value with { RetainNotes = false }));
+    reopened.Cleanup(Array.Empty<SavedNote>());
+    Check(!Directory.Exists(reopened.DirectoryPath) && new SessionStorage(sessions, false).RestoredNotes.Count == 0,
+          "Disabling retention restores temporary session cleanup");
+}
 var root=Path.Combine(Path.GetTempPath(),"SnapSlot-Checks-"+Guid.NewGuid().ToString("N"));
 try
 {
@@ -20,6 +56,9 @@ try
     File.WriteAllText(settingsPath,"{\"collectScreenshots\":false,\"captureShortcut\":{\"key\":\"KeyS\",\"control\":true,\"alt\":true,\"shift\":false,\"meta\":false},\"textShortcut\":{\"key\":\"KeyT\",\"control\":true,\"alt\":true,\"shift\":false,\"meta\":false}}");
     var migrated=new PreferencesStore(settingsPath);Check(!migrated.Value.CollectImages&&migrated.Value.TextShortcut==new Shortcut("KeyT"),"Old preferences preserve the image collection choice and text shortcut");
     Check(migrated.Value.OpenShortcut==Shortcut.Open,"Old preferences migrate the default opening shortcut");
+    Check(!migrated.Value.RetainNotes && !AppPreferences.Default.RetainNotes,"Retention is off for old and new preferences");
+    Check(migrated.Value.NoteFontSize == "standard", "Old preferences open with the standard note text size");
+    CheckRetention(root, migrated);
     migrated.Save(migrated.Value);Check(!File.ReadAllText(settingsPath).Contains("captureShortcut")&&!File.ReadAllText(settingsPath).Contains("collectScreenshots"),"Saving migrated preferences removes obsolete fields");
     Reject(()=>System.Text.Json.JsonSerializer.Deserialize<AppPreferences>("{}",PreferencesStore.Json));
     Check(!NotesGeometry.ShouldSuppressReveal(0,0,1920,1080,0,0,1920,1080,true),"Maximized foreground windows do not suppress top-edge reveal");
@@ -64,6 +103,10 @@ try
     var launchPrefs=changed with{LaunchAtLogin=true,ShowInDock=false};preferences.Save(launchPrefs);
     var reloadedLaunch=new PreferencesStore(settingsPath).Value;
     Check(reloadedLaunch.LaunchAtLogin&&!reloadedLaunch.ShowInDock,"LaunchAtLogin and ShowInDock persist cleanly");
+    var smallText = new AppPreferences(false, new Shortcut("KeyT"), noteFontSize: "small");
+    var incomingTextSize = System.Text.Json.JsonSerializer.Deserialize<AppPreferences>(System.Text.Json.JsonSerializer.Serialize(smallText, PreferencesStore.Json), PreferencesStore.Json)!;
+    preferences.Save(incomingTextSize);
+    Check(new PreferencesStore(settingsPath).Value.NoteFontSize == "small", "The bridge and preferences file preserve the selected note text size");
     Check(SemVer.IsNewer("v1.2.0","1.1.3")&&SemVer.IsNewer("1.1.4","1.1.3")&&!SemVer.IsNewer("v1.1.3","1.1.3")&&!SemVer.IsNewer("1.0.9","1.1.3"),"SemVer comparison accurately detects newer releases");
     Check(FileNameSanitizer.SanitizeStem("Design: Q4/Q5*","fallback")=="Design Q4 Q5","Filename sanitizer produces readable cross-platform stems");
     Check(FileNameSanitizer.SanitizeStem("...   ","fallback")=="fallback","Filename sanitizer falls back when input is empty or punctuation");
