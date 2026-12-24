@@ -62,10 +62,11 @@ async function holdOpen(page) {
 
 // Capture the shipped settings component, including its editable shortcuts.
 async function nativeSettings(locale, dir) {
-  const context = await browser.newContext({ viewport: { width: 420, height: 650 }, deviceScaleFactor: 2 });
+  const context = await browser.newContext({ viewport: { width: 420, height: 620 }, deviceScaleFactor: 2 });
   await context.addInitScript(locale => {
     const defaults = { key: "Space", control: true, alt: true, shift: false, meta: false };
     window.capturePreferences = { collectImages: true, textShortcut: { ...defaults, key: "KeyT" }, openShortcut: defaults };
+    window.__settingsHeight = 585;
     window.chrome = { ...window.chrome, webview: {
       addEventListener: (_, listener) => { window.receiveCapture = listener; }, removeEventListener: () => {},
       postMessage: command => {
@@ -74,6 +75,9 @@ async function nativeSettings(locale, dir) {
           emit({ type: "state", items: [], count: 0, locale, expanded: false, pinned: false, arming: false, appearance: "glass", reducedMotion: false, platform: "macos" });
           emit({ type: "preferences", value: window.capturePreferences, platform: "macos" });
         }
+        if (command.type === "resizeSettings" && typeof command.height === "number") {
+          window.__settingsHeight = Math.max(220, Math.min(720, Math.ceil(command.height)));
+        }
         if (command.type === "beginShortcutRecording") emit({ type: "recordingReady" });
       }
     } };
@@ -81,6 +85,13 @@ async function nativeSettings(locale, dir) {
   const page = await context.newPage();
   await page.goto(`${nativeEntry}?mode=preferences`);
   await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(120);
+  const fitHeight = async () => {
+    const h = await page.evaluate(() => window.__settingsHeight || 585);
+    await page.setViewportSize({ width: 420, height: h });
+    await page.waitForTimeout(80);
+  };
+  await fitHeight();
   await page.getByRole("dialog").screenshot({ path: path.join(dir, "settings.png") });
   if (locale === "zh-Hans") {
     await page.evaluate(() => {
@@ -91,7 +102,10 @@ async function nativeSettings(locale, dir) {
         { target: "open", requested: old.openShortcut, replacement: value.openShortcut }
       ] } });
     });
+    await page.waitForTimeout(120);
     await page.locator('[data-shortcut-row="text"] button').click();
+    await page.waitForTimeout(120);
+    await fitHeight();
     await page.getByRole("dialog").screenshot({ path: path.join(dir, "shortcuts.png") });
   }
   await context.close();
