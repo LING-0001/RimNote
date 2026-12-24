@@ -70,7 +70,7 @@ async function publicationFixture(run) {
 }
 test('publication remains a draft until every uploaded asset is verified', () => publicationFixture(async ({ state, options }) => {
   const result = await publishRelease(options);
-  assert.equal(result.draft, false); assert.equal(result.target_commitish, options.sha); assert.equal(state.checks, 2);
+  assert.equal(result.draft, false); assert.equal(result.name, 'RimNote v1.2.0'); assert.equal(result.target_commitish, options.sha); assert.equal(state.checks, 2);
 }));
 test('a bad upload never exposes a release and an existing published release is never changed', () => publicationFixture(async ({ state, options }) => {
   const upload = options.upload;

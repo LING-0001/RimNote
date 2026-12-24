@@ -24,7 +24,7 @@ export async function publishRelease({ tag, sha, branch, token, files, notes, fe
     if (comparison.status !== 'ahead') throw new Error('Refusing to replace a draft with an unrelated or older commit.');
     release = await request(`/releases/${release.id}`, { method: 'PATCH', body: { target_commitish: sha, body: notes } });
   }
-  if (!release) release = await request('/releases', { method: 'POST', body: { tag_name: tag, target_commitish: sha, name: `SnapSlot ${tag}`, body: notes, draft: true } });
+  if (!release) release = await request('/releases', { method: 'POST', body: { tag_name: tag, target_commitish: sha, name: `RimNote ${tag}`, body: notes, draft: true } });
   await upload(files, tag, token);
   const assets = await request(`/releases/${release.id}/assets?per_page=100`);
   for (const file of files) {
