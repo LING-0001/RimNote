@@ -511,9 +511,12 @@ export function Home({ locale, embedded = false }: { locale: Locale; embedded?: 
     if (!coach || (coach==="drag" && !open)) { setCoachBox(null); return; }
     const measure = () => {
       const stage = stageRef.current!.getBoundingClientRect();
-      const target = coach === "drag" && touch
+      const rawTarget = coach === "drag" && touch
         ? demoNoteCopied ? stageRef.current!.querySelector<HTMLElement>("[data-coach='paste']") : dialRef.current!.querySelector<HTMLElement>("[data-focus='true']")
         : stageRef.current!.querySelector<HTMLElement>(`[data-coach="${coach}"]`);
+      const target = coach === "pin" && !narrow
+        ? rawTarget?.closest<HTMLElement>("section[data-demo-selection]") ?? rawTarget
+        : rawTarget;
       if (!target) return setCoachBox(null);
       const r = target.getBoundingClientRect();
       setCoachBox({ x: r.left - stage.left, y: r.top - stage.top, w: r.width, h: r.height, stageHeight: stage.height });
@@ -699,7 +702,7 @@ export function Home({ locale, embedded = false }: { locale: Locale; embedded?: 
     : coach === "drag" ? (touch ? demo.touchCopy : embedded ? guide.dragNote : t.coach.drag)
     : coach === "tray" ? (touch ? t.coach.trayTouch : mac ? t.coach.trayMac : t.coach.trayWin) : "";
   // Where the bubble sits relative to its target.
-  let coachSide = embedded && coach === "tray" ? mac ? "below" : "above" : coach === "edge" || (coach === "tray" && mac) ? "below" : coach === "file" ? (narrow ? "below" : mac ? "left" : "right") : coach === "drag" && touch ? "below" : "above";
+  let coachSide = embedded && coach === "tray" ? mac ? "below" : "above" : coach === "edge" || (coach === "tray" && mac) ? "below" : coach === "pin" && narrow ? "below" : coach === "file" ? (narrow ? "below" : mac ? "left" : "right") : coach === "drag" && touch ? "below" : "above";
   if (coachBox) {
     const height = coachHeight || 64;
     if (coachSide === "below" && coachBox.y + coachBox.h + 12 + height > coachBox.stageHeight - 8) coachSide = "above";

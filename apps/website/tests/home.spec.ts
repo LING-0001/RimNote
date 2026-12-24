@@ -422,3 +422,31 @@ test('notes enlarge with a click or Space, and Escape returns focus without coll
  await focused(page).press('ArrowRight');await page.locator('[role=listitem]').filter({has:page.locator('[data-focus=true]')}).getByRole('button',{name:'放大便签'}).click();
  await expect(page.locator('[data-note-preview] img')).toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('#stage [role=list]')).not.toHaveAttribute('inert','');
 });
+
+test('interactive desktop stays unclipped across wide, short laptop, tablet and mobile viewports',async({page})=>{
+ await page.goto('/zh-Hans/');
+ await page.getByRole('button',{name:'macOS',exact:true}).click();
+ for(const [width,height] of [[1440,900],[1440,750],[1280,720],[1024,768],[768,1024],[390,844],[375,667],[320,740]]){
+  await page.setViewportSize({width,height});
+  await expect.poll(async()=>Math.abs((await stage(page).boundingBox())!.y+(await stage(page).boundingBox())!.height-(height-5))).toBeLessThan(2);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  const desktop=(await stage(page).boundingBox())!;
+  const trial=(await page.locator('section[data-demo-selection]').boundingBox())!;
+  const doc=(await page.locator('[data-coach=drag]').boundingBox())!;
+  const placeholder=(await page.locator('[data-coach=drag] [class*=placeholder]').boundingBox())!;
+  const actions=(await page.locator('[data-coach=drag] [class*=docActions]').boundingBox())!;
+  const dock=(await page.locator('#stage [class*=dock]').boundingBox())!;
+  expect(trial.y).toBeGreaterThanOrEqual(desktop.y);
+  expect(trial.y+trial.height).toBeLessThanOrEqual(desktop.y+desktop.height);
+  expect(doc.y).toBeGreaterThanOrEqual(desktop.y);
+  expect(doc.y+doc.height).toBeLessThanOrEqual(desktop.y+desktop.height);
+  expect(doc.x).toBeGreaterThanOrEqual(desktop.x);
+  expect(doc.x+doc.width).toBeLessThanOrEqual(desktop.x+desktop.width);
+  expect(placeholder.height).toBeGreaterThanOrEqual(22);
+  expect(placeholder.y+placeholder.height).toBeLessThanOrEqual(actions.y+1);
+  expect(doc.y+doc.height).toBeLessThanOrEqual(dock.y+2);
+  const overlapX=trial.x<doc.x+doc.width&&doc.x<trial.x+trial.width;
+  const overlapY=trial.y<doc.y+doc.height&&doc.y<trial.y+trial.height;
+  expect(overlapX&&overlapY).toBe(false);
+ }
+});

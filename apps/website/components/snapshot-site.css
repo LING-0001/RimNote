@@ -41,7 +41,7 @@
 
 /* Sticky sunlit frosted navigation */
 .ss-site .ll-nav {
-  height: 70px;
+  height: 62px;
   border-bottom: 1px solid var(--ss-line);
   background: rgba(247, 247, 250, 0.82);
   backdrop-filter: blur(20px) saturate(1.4);
@@ -134,14 +134,14 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  padding: 24px 0 18px;
+  padding: 18px 0 14px;
 }
 
 .ss-intro .ss-platform-badge {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 13px;
+  padding: 3px 12px;
   border-radius: 999px;
   background: #ffffff;
   border: 1px solid var(--ss-line);
@@ -150,11 +150,11 @@
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.02em;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .ss-intro h1 {
-  font-size: clamp(34px, 4vw, 52px);
+  font-size: clamp(30px, 3.6vw, 48px);
   line-height: 1.1;
   letter-spacing: -0.04em;
   font-weight: 760;
@@ -166,10 +166,10 @@
 }
 
 .ss-intro > p {
-  font-size: 16px;
-  line-height: 1.6;
+  font-size: 15px;
+  line-height: 1.55;
   color: var(--ss-muted);
-  margin-top: 8px;
+  margin-top: 6px;
   max-width: 40em;
 }
 
@@ -603,9 +603,57 @@
 }
 
 /* Responsive */
+@media (min-width: 761px) and (max-height: 820px) {
+  .ss-site .ll-nav {
+    height: 54px;
+  }
+  .ss-site .ll-product-brand img {
+    width: 34px;
+    height: 34px;
+  }
+  .ss-site .ss-intro {
+    padding: 10px 0 10px;
+  }
+  .ss-intro .ss-platform-badge {
+    padding: 2px 10px;
+    font-size: 11px;
+    margin-bottom: 5px;
+  }
+  .ss-intro h1 {
+    font-size: clamp(26px, 2.8vw, 36px);
+  }
+  .ss-intro > p {
+    font-size: 14px;
+    line-height: 1.45;
+    margin-top: 4px;
+  }
+}
+
+@media (min-width: 761px) and (max-height: 700px) {
+  .ss-site .ll-nav {
+    height: 50px;
+  }
+  .ss-site .ss-intro {
+    padding: 8px 0 8px;
+  }
+  .ss-intro .ss-platform-badge {
+    display: none;
+  }
+  .ss-intro h1 {
+    font-size: 26px;
+  }
+  .ss-intro > p {
+    font-size: 13px;
+    margin-top: 3px;
+  }
+}
+
 @media (max-width: 1000px) {
   .ss-site .ll-shell {
-    width: calc(100% - 64px);
+    width: calc(100% - 48px);
+  }
+  .ss-fullscreen {
+    width: calc(100% - 32px);
   }
   .ss-use-grid {
     gap: 16px;
@@ -614,28 +662,39 @@
 
 @media (max-width: 760px) {
   .ss-site .ll-shell {
-    width: calc(100% - 40px);
+    width: calc(100% - 32px);
   }
   .ss-site .ll-nav {
-    height: 60px;
+    height: 54px;
+  }
+  .ss-site .ll-product-brand img {
+    width: 34px;
+    height: 34px;
   }
   .ss-site .ll-nav nav {
-    gap: 12px;
+    gap: 10px;
   }
   .ss-site .ss-intro {
-    padding: 22px 0 18px;
+    padding: 12px 0 10px;
+  }
+  .ss-intro .ss-platform-badge {
+    padding: 2px 10px;
+    font-size: 11px;
+    margin-bottom: 6px;
   }
   .ss-intro h1 {
-    font-size: 30px;
+    font-size: 26px;
   }
   .ss-intro h1 span {
     display: block;
   }
   .ss-intro > p {
-    font-size: 14px;
+    font-size: 13px;
+    line-height: 1.45;
+    margin-top: 4px;
   }
   .ss-fullscreen {
-    width: calc(100% - 24px);
+    width: calc(100% - 20px);
     padding-bottom: 36px;
   }
   .ss-use-grid,
@@ -645,6 +704,26 @@
   }
   .ss-downloads {
     padding: 36px 20px;
+  }
+}
+
+@media (max-width: 760px) and (max-height: 720px) {
+  .ss-site .ll-nav {
+    height: 48px;
+  }
+  .ss-site .ss-intro {
+    padding: 8px 0 8px;
+  }
+  .ss-intro .ss-platform-badge {
+    display: none;
+  }
+  .ss-intro h1 {
+    font-size: 23px;
+  }
+  .ss-intro > p {
+    font-size: 12.5px;
+    line-height: 1.38;
+    margin-top: 3px;
   }
 }
 
