@@ -1702,6 +1702,9 @@
  top: 26px;
  height: 206px;
 }
+.embedded:not(:global(.native-page)) .stage[data-os="win"] {
+ --top: 4px;
+}
 .embedded:not(:global(.native-page)) .stage[data-os="win"][data-density] .dial {
  top: 6px;
  height: 206px;
