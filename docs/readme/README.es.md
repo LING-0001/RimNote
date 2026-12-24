@@ -13,13 +13,13 @@
 
 <p align="center"><a href="../../README.md">简体中文</a> · <a href="README.en.md">English</a> · <a href="README.zh-Hant.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <b>Español</b></p>
 
-<p align="center"><a href="../../docs/media/es/demo.mp4?v=94c582e898ca"><img src="../../docs/media/es/drag.webp?v=31b78238b4ec" width="840" alt="Demostración de RimNote: mostrar notas, recoger texto y arrastrarlo a un documento"></a></p>
-<p align="center"><sub><a href="../../docs/media/es/demo.mp4?v=94c582e898ca">Ver la demostración</a> · <a href="../../docs/media/es/demo.gif?v=28e32088eec5">Ver GIF</a> · <a href="https://github.com/LING-0001/RimNote/releases/tag/v1.1.6">v1.1.6</a> · <a href="../../docs/releases/hosting.md">Guía de instalación</a></sub></p>
+<p align="center"><a href="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/es/demo.mp4"><img src="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/es/drag.webp" width="840" alt="Demostración de RimNote: mostrar notas, recoger texto y arrastrarlo a un documento"></a></p>
+<p align="center"><sub><a href="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/es/demo.mp4">Ver la demostración</a> · <a href="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/es/demo.gif">Ver GIF</a> · <a href="https://github.com/LING-0001/RimNote/releases/tag/v1.1.6">v1.1.6</a> · <a href="../../docs/releases/hosting.md">Guía de instalación</a></sub></p>
 
 ## Cómo funciona
 
 1. **Detente en el borde superior**<br>
-   Deja el cursor arriba medio segundo y las notas bajan en abanico; apártalo para ocultarlas o usa la rueda para cambiar. Pulsa `N` para crear una nota rápida, `Space` para ampliar, editar texto o extraer texto de imágenes con OCR sin conexión, y `F` para abrir una nota flotante con zoom y opacidad.
+   Deja el cursor arriba medio segundo y las notas bajan en abanico; desde la cápsula superior puedes pulsar la mascota para fijar, alternar entre diseño en abanico o fila, o usar `+` para anotar algo rápido. Apártalo para ocultar o usa la rueda para cambiar. Pulsa `N` para una nota rápida, `Space` para ampliar, editar texto o extraer texto con OCR sin conexión, y `F` para abrir una nota flotante (arrastra bordes o esquinas para redimensionar, pellizca o mantén `⌘` / `Ctrl` + rueda para hacer zoom y ajusta la opacidad).
 2. **Recoge texto con atajo o soltando arriba**<br>
    Selecciona texto copiable y pulsa `⌃ ⌥ T` (Windows: `Ctrl + Alt + T`) para guardarlo y copiarlo, o arrastra imágenes, texto o archivos al borde superior. La sesión se comparte entre pantallas y evita duplicados.
 3. **Arrastra o haz clic para reutilizar**<br>
@@ -27,9 +27,9 @@
 
 ## Menú y ajustes
 
-Haz clic en la barra de menús de macOS o clic derecho en el Dock (en Windows, el menú de la bandeja) para abrir Ajustes, activar la captura de imágenes o fijar notas. Ajustes permite cambiar el aspecto, idioma, atajos, inicio automático, icono del Dock en macOS, borrar notas y buscar actualizaciones manualmente.
+Haz clic en la barra de menús de macOS o clic derecho en el Dock (en Windows, el menú de la bandeja) para abrir Ajustes, activar la captura de imágenes o fijar notas. Ajustes se divide en General, Aspecto y Atajos: incluye temas Cristal, Papel y Grafito, idioma, atajos globales, Conservar notas al salir, inicio automático, icono del Dock en macOS, borrar notas y buscar actualizaciones manualmente.
 
-<p align="center"><img src="../../docs/media/es/settings.webp?v=6a80fc64d6e0" width="400" alt="Ventana de ajustes"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/es/settings.webp" width="400" alt="Ventana de ajustes"></p>
 
 ## Atajos
 
@@ -45,7 +45,7 @@ Estos son los atajos predeterminados. Haz clic en uno en Ajustes y pulsa una nue
 
 ## Privacidad
 
-Recoge automáticamente las imágenes recién copiadas; el texto solo se recoge mediante el atajo, al soltarlo arriba o al escribir una nota rápida. Las notas y el OCR se procesan localmente y nunca se suben (buscar actualizaciones solo consulta GitHub Releases). Conserva hasta 30 notas y limpia la sesión al cerrar normalmente.
+Recoge automáticamente las imágenes recién copiadas; el texto solo se recoge mediante el atajo, al soltarlo arriba o al escribir una nota rápida. Las notas y el OCR se procesan localmente y nunca se suben (buscar actualizaciones solo consulta GitHub Releases). Conserva hasta 30 notas; por defecto la sesión se limpia al cerrar, pero puedes activar «Conservar notas al salir» para restaurarlas localmente (las notas eliminadas o borradas no se restauran).
 
 ## Desarrollo y contribuciones
 

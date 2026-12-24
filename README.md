@@ -13,13 +13,13 @@
 
 <p align="center"><b>简体中文</b> · <a href="docs/readme/README.en.md">English</a> · <a href="docs/readme/README.zh-Hant.md">繁體中文</a> · <a href="docs/readme/README.ja.md">日本語</a> · <a href="docs/readme/README.ko.md">한국어</a> · <a href="docs/readme/README.es.md">Español</a></p>
 
-<p align="center"><a href="docs/media/zh-Hans/demo.mp4?v=c25d0521c66a"><img src="docs/media/zh-Hans/drag.webp?v=ae2e535ca980" width="840" alt="边签 RimNote 交互演示：展开便签、收取文字、拖入文档"></a></p>
-<p align="center"><sub><a href="docs/media/zh-Hans/demo.mp4?v=c25d0521c66a">观看演示</a> · <a href="docs/media/zh-Hans/demo.gif?v=5c27528dad23">查看动图</a> · <a href="https://github.com/LING-0001/RimNote/releases/tag/v1.1.6">v1.1.6</a> · <a href="docs/releases/hosting.md">安装说明</a></sub></p>
+<p align="center"><a href="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/zh-Hans/demo.mp4"><img src="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/zh-Hans/drag.webp" width="840" alt="边签 RimNote 交互演示：展开便签、收取文字、拖入文档"></a></p>
+<p align="center"><sub><a href="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/zh-Hans/demo.mp4">观看演示</a> · <a href="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/zh-Hans/demo.gif">查看动图</a> · <a href="https://github.com/LING-0001/RimNote/releases/tag/v1.1.6">v1.1.6</a> · <a href="docs/releases/hosting.md">安装说明</a></sub></p>
 
 ## 怎么用
 
 1. **移到上沿，停一下**<br>
-   鼠标在屏幕最上沿停 0.5 秒，便签以扇形落下；往下移开就收起，滚轮可切换卡片。按 `N` 可快速记一句，按 `Space` 放大阅读、编辑文字或用本机离线 OCR 提取图片文字，按 `F` 拆出独立悬浮窗（支持滚轮缩放与透明度切换）。
+   鼠标在屏幕最上沿停 0.5 秒，便签以扇形落下；顶边灵动胶囊支持点按吉祥物固定、切换扇形 / 平铺布局与 `+` 快速记一句。往下移开自动收起，滚轮切换卡片；按 `N` 新建文字便签，按 `Space` 放大阅读、编辑文字或用本机离线 OCR 提取图片文字，按 `F` 拆出独立悬浮窗（支持拖边 / 拖角改大小、双指捏合或 `⌘` / `Ctrl` + 滚轮缩放与透明度切换）。
 2. **选中文字或拖入顶边收取**<br>
    选中允许复制的文字按 `⌃ ⌥ T`（Windows：`Ctrl + Alt + T`）收为文字便签并同步复制；也可直接把图片、文本或文件拖到屏幕顶部收为便签。跨显示器共享会话，重复内容自动去重。
 3. **拖出去就能用**<br>
@@ -27,9 +27,9 @@
 
 ## 菜单与设置
 
-点按 macOS 菜单栏图标，或右键 Dock 图标，即可打开设置、切换自动收取和固定便签。Windows 使用托盘右键菜单。设置中可更换外观、语言与快捷键，开关开机自启和 macOS Dock 显示，清空当前便签或手动检查更新。
+点按 macOS 菜单栏折角便签图标（或右键 Dock 图标），Windows 使用托盘右键菜单，即可打开设置、切换自动收取和固定便签。设置按「常规 / 外观 / 快捷键」分类，支持切换磨砂 / 纸白 / 石墨三套外观、语言与全局快捷键，开关「退出后保留便签」、开机自启与 macOS Dock 显示，清空当前便签或手动检查更新。
 
-<p align="center"><img src="docs/media/zh-Hans/settings.webp?v=b0c692f3ad63" width="400" alt="设置窗口"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/zh-Hans/settings.webp" width="400" alt="设置窗口"></p>
 
 ## 快捷键
 
@@ -45,7 +45,7 @@
 
 ## 隐私
 
-自动收取新复制的图片；文字只在你选中并按下快捷键、拖入顶部或主动新建时收取。便签与离线 OCR 均在本机处理，不上传便签内容（仅点击检查更新时访问 GitHub Releases）。最多 30 张，满额移除最早一张，正常退出后清空当前便签会话。
+自动收取新复制的图片；文字只在你选中并按下快捷键、拖入顶部或主动新建时收取。便签与离线 OCR 均在本机处理，不上传便签内容（仅点击检查更新时访问 GitHub Releases）。最多 30 张，满额移除最早一张；默认正常退出后清空当前会话，开启「退出后保留便签」后可在本机恢复退出前的图文便签（手动删除或清空的不恢复）。
 
 ## 开发与贡献
 

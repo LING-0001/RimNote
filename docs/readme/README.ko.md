@@ -13,13 +13,13 @@
 
 <p align="center"><a href="../../README.md">简体中文</a> · <a href="README.en.md">English</a> · <a href="README.zh-Hant.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <b>한국어</b> · <a href="README.es.md">Español</a></p>
 
-<p align="center"><a href="../../docs/media/ko/demo.mp4?v=8f6d03ff27c3"><img src="../../docs/media/ko/drag.webp?v=2aad11a7f15a" width="840" alt="RimNote 사용 데모: 메모 펼치기, 텍스트 수집, 문서로 드래그"></a></p>
-<p align="center"><sub><a href="../../docs/media/ko/demo.mp4?v=8f6d03ff27c3">데모 보기</a> · <a href="../../docs/media/ko/demo.gif?v=86c02eacbfcb">GIF 보기</a> · <a href="https://github.com/LING-0001/RimNote/releases/tag/v1.1.6">v1.1.6</a> · <a href="../../docs/releases/hosting.md">설치 안내</a></sub></p>
+<p align="center"><a href="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/ko/demo.mp4"><img src="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/ko/drag.webp" width="840" alt="RimNote 사용 데모: 메모 펼치기, 텍스트 수집, 문서로 드래그"></a></p>
+<p align="center"><sub><a href="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/ko/demo.mp4">데모 보기</a> · <a href="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/ko/demo.gif">GIF 보기</a> · <a href="https://github.com/LING-0001/RimNote/releases/tag/v1.1.6">v1.1.6</a> · <a href="../../docs/releases/hosting.md">설치 안내</a></sub></p>
 
 ## 사용 방법
 
 1. **맨 위에서 잠시 멈추기**<br>
-   마우스를 화면 맨 위에 0.5초 두면 메모가 부채꼴로 내려오고 아래로 옮기면 닫혀요. 휠로 카드를 넘기고 `N`으로 빠른 메모 작성, `Space`로 확대·텍스트 편집·오프라인 OCR 문자 추출, `F`로 독립 플로팅 메모(확대/축소·투명도 조절)를 띄울 수 있어요.
+   마우스를 화면 맨 위에 0.5초 두면 메모가 부채꼴로 내려옵니다. 상단 다이내믹 캡슐에서 마스코트를 눌러 고정하거나 부채꼴/일렬 보기 전환, `+` 빠른 메모 작성을 바로 할 수 있어요. 아래로 옮기면 닫히고 휠로 카드를 넘깁니다. `N`으로 빠른 메모, `Space`로 확대·텍스트 편집·오프라인 OCR 문자 추출, `F`로 독립 플로팅 메모(가장자리·모서리 드래그로 크기 조절, 핀치 또는 `⌘`/`Ctrl` + 휠 확대/축소, 투명도 조절)를 띄울 수 있어요.
 2. **텍스트 선택 또는 상단 드롭으로 수집**<br>
    복사 가능한 텍스트를 선택해 `⌃ ⌥ T`(Windows: `Ctrl + Alt + T`)를 누르거나, 이미지·텍스트·파일을 화면 상단으로 끌어다 놓아 메모로 저장하세요. 여러 디스플레이에서 세션을 공유하며 중복 내용은 자동 정리됩니다.
 3. **끌어다 놓거나 클릭해 쓰기**<br>
@@ -27,9 +27,9 @@
 
 ## 메뉴와 설정
 
-macOS 메뉴 막대 아이콘 클릭 또는 Dock 아이콘 우클릭, Windows 트레이 메뉴에서 설정·이미지 자동 수집·메모 고정을 제어할 수 있습니다. 설정에서 모양, 언어, 단축키, 로그인 시 자동 실행, macOS Dock 표시, 메모 비우기, 수동 업데이트 확인을 지원합니다.
+macOS 메뉴 막대 아이콘 클릭 또는 Dock 아이콘 우클릭, Windows 트레이 메뉴에서 설정·이미지 자동 수집·메모 고정을 제어할 수 있습니다. 설정은 일반 / 모양 / 단축키 탭으로 나뉘며 글래스·페이퍼·그래파이트 테마, 언어, 단축키, 종료 후 메모 유지, 로그인 시 자동 실행, macOS Dock 표시, 메모 비우기, 수동 업데이트 확인을 지원합니다.
 
-<p align="center"><img src="../../docs/media/ko/settings.webp?v=a08cc0e7983d" width="400" alt="설정 창"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/ko/settings.webp" width="400" alt="설정 창"></p>
 
 ## 단축키
 
@@ -45,7 +45,7 @@ macOS 메뉴 막대 아이콘 클릭 또는 Dock 아이콘 우클릭, Windows �
 
 ## 개인정보
 
-새로 복사한 이미지를 자동으로 수집하며, 텍스트는 단축키·상단 드롭·빠른 메모 입력 시에만 수집합니다. 메모와 오프라인 OCR은 기기 내에서 처리되어 업로드되지 않습니다(수동 업데이트 확인 시에만 GitHub Releases를 조회). 최대 30개를 유지하며 정상 종료 시 현재 세션을 비웁니다.
+새로 복사한 이미지를 자동으로 수집하며, 텍스트는 단축키·상단 드롭·빠른 메모 입력 시에만 수집합니다. 메모와 오프라인 OCR은 기기 내에서 처리되어 업로드되지 않습니다(수동 업데이트 확인 시에만 GitHub Releases를 조회). 최대 30개를 유지하며 기본값은 정상 종료 시 세션을 비우지만, '종료 후 메모 유지'를 켜면 최근 메모를 로컬에서 복원할 수 있습니다(삭제하거나 비운 메모는 복원되지 않음).
 
 ## 개발 및 기여
 

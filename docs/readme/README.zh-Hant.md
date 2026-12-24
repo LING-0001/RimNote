@@ -13,13 +13,13 @@
 
 <p align="center"><a href="../../README.md">简体中文</a> · <a href="README.en.md">English</a> · <b>繁體中文</b> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.es.md">Español</a></p>
 
-<p align="center"><a href="../../docs/media/zh-Hant/demo.mp4?v=99e748263862"><img src="../../docs/media/zh-Hant/drag.webp?v=a7818d97764f" width="840" alt="邊籤 RimNote 互動示範：展開便箋、收取文字、拖入文件"></a></p>
-<p align="center"><sub><a href="../../docs/media/zh-Hant/demo.mp4?v=99e748263862">觀看示範</a> · <a href="../../docs/media/zh-Hant/demo.gif?v=d0a4121ce8dd">查看動圖</a> · <a href="https://github.com/LING-0001/RimNote/releases/tag/v1.1.6">v1.1.6</a> · <a href="../../docs/releases/hosting.md">安裝說明</a></sub></p>
+<p align="center"><a href="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/zh-Hant/demo.mp4"><img src="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/zh-Hant/drag.webp" width="840" alt="邊籤 RimNote 互動示範：展開便箋、收取文字、拖入文件"></a></p>
+<p align="center"><sub><a href="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/zh-Hant/demo.mp4">觀看示範</a> · <a href="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/zh-Hant/demo.gif">查看動圖</a> · <a href="https://github.com/LING-0001/RimNote/releases/tag/v1.1.6">v1.1.6</a> · <a href="../../docs/releases/hosting.md">安裝說明</a></sub></p>
 
 ## 怎麼用
 
 1. **移到上緣，停一下**<br>
-   滑鼠在螢幕最上緣停 0.5 秒，便箋會呈扇形落下；往下移開就收起，滾輪可切換卡片。按 `N` 可快速記一句，按 `Space` 放大閱讀、編輯文字或以本機離線 OCR 提取圖片文字，按 `F` 拆出獨立懸浮視窗（支援滾輪縮放與透明度切換）。
+   滑鼠在螢幕最上緣停 0.5 秒，便箋會呈扇形落下；頂邊靈動膠囊支援點按吉祥物固定、切換扇形 / 平鋪排版與 `+` 快速記一句。往下移開自動收起，滾輪切換卡片；按 `N` 新增文字便箋，按 `Space` 放大閱讀、編輯文字或以本機離線 OCR 提取圖片文字，按 `F` 拆出獨立懸浮視窗（支援拖邊 / 拖角調整大小、雙指捏合或 `⌘` / `Ctrl` + 滾輪縮放與透明度切換）。
 2. **選取文字或拖入頂邊收取**<br>
    選取允許複製的文字按 `⌃ ⌥ T`（Windows：`Ctrl + Alt + T`）收為文字便箋並同步複製；也可直接把圖片、文字或檔案拖到螢幕頂部收為便箋。跨顯示器共用工作階段，重複內容自動去重。
 3. **拖出去就能用**<br>
@@ -27,9 +27,9 @@
 
 ## 選單與設定
 
-點選 macOS 選單列圖示，或在 Dock 圖示上按右鍵，即可開啟設定、切換自動收取與固定便箋。Windows 使用系統匣右鍵選單。設定中可更換外觀、語言與快速鍵，開關開機自動啟動與 macOS Dock 顯示，清空目前便箋或手動檢查更新。
+點選 macOS 選單列摺角便箋圖示（或在 Dock 圖示上按右鍵），Windows 使用系統匣右鍵選單，即可開啟設定、切換自動收取與固定便箋。設定依「一般 / 外觀 / 快速鍵」分類，支援切換磨砂 / 紙白 / 石墨三套外觀、語言與全域快速鍵，開關「結束後保留便箋」、開機自動啟動與 macOS Dock 顯示，清空目前便箋或手動檢查更新。
 
-<p align="center"><img src="../../docs/media/zh-Hant/settings.webp?v=85f25d58e044" width="400" alt="設定視窗"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/zh-Hant/settings.webp" width="400" alt="設定視窗"></p>
 
 ## 快速鍵
 
@@ -45,7 +45,7 @@
 
 ## 隱私
 
-自動收取新複製的圖片；文字只在你選取並按下快速鍵、拖入頂部或主動新增時收取。便箋與離線 OCR 皆在本機處理，不上傳便箋內容（僅點擊檢查更新時存取 GitHub Releases）。最多 30 張，額滿移除最早一張，正常結束後清空目前便箋工作階段。
+自動收取新複製的圖片；文字只在你選取並按下快速鍵、拖入頂部或主動新增時收取。便箋與離線 OCR 皆在本機處理，不上傳便箋內容（僅點擊檢查更新時存取 GitHub Releases）。最多 30 張，額滿移除最早一張；預設正常結束後清空目前工作階段，開啟「結束後保留便箋」後可於本機恢復結束前的圖文便箋（手動移除或清空的不恢復）。
 
 ## 開發與貢獻
 

@@ -13,13 +13,13 @@
 
 <p align="center"><a href="../../README.md">简体中文</a> · <b>English</b> · <a href="README.zh-Hant.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.es.md">Español</a></p>
 
-<p align="center"><a href="../../docs/media/en/demo.mp4?v=ce7a6ee97e41"><img src="../../docs/media/en/drag.webp?v=e87f1f91d043" width="840" alt="RimNote interactive demo: reveal notes, collect text, and drag into a document"></a></p>
-<p align="center"><sub><a href="../../docs/media/en/demo.mp4?v=ce7a6ee97e41">Watch the demo</a> · <a href="../../docs/media/en/demo.gif?v=a61bfdef00eb">View GIF</a> · <a href="https://github.com/LING-0001/RimNote/releases/tag/v1.1.6">v1.1.6</a> · <a href="../../docs/releases/hosting.md">Installation guide</a></sub></p>
+<p align="center"><a href="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/en/demo.mp4"><img src="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/en/drag.webp" width="840" alt="RimNote interactive demo: reveal notes, collect text, and drag into a document"></a></p>
+<p align="center"><sub><a href="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/en/demo.mp4">Watch the demo</a> · <a href="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/en/demo.gif">View GIF</a> · <a href="https://github.com/LING-0001/RimNote/releases/tag/v1.1.6">v1.1.6</a> · <a href="../../docs/releases/hosting.md">Installation guide</a></sub></p>
 
 ## How it works
 
 1. **Rest at the top edge**<br>
-   Pause the pointer at the very top for half a second and the notes fan down; move away to hide, or scroll to browse. Press `N` for a quick note, `Space` to enlarge, edit text, or run offline OCR on images, and `F` to pop out a floating sticky note with scroll zoom and opacity controls.
+   Pause the pointer at the very top for half a second and the notes fan down; use the top Dynamic Rim Pill to click the mascot to pin, switch between Fan and Strip layouts, or click `+` for a quick note. Move away to hide or scroll to browse. Press `N` for a quick note, `Space` to enlarge, edit text, or run offline OCR on images, and `F` to pop out a floating sticky note (drag edges/corners to resize, pinch or hold `⌘` / `Ctrl` + scroll to zoom, and adjust opacity).
 2. **Pin selected text or drop to top**<br>
    Select copyable text and press `⌃ ⌥ T` (Windows: `Ctrl + Alt + T`) to save and copy it, or drag images, text, or files to the top edge. Sessions stay shared across displays with automatic deduplication.
 3. **Drag or click to reuse**<br>
@@ -27,9 +27,9 @@
 
 ## Menu and settings
 
-Click the macOS menu-bar icon or right-click the Dock icon to open Settings, toggle image collection, or pin notes. On Windows, use the tray menu. Settings also controls appearance, language, shortcuts, launch at login, macOS Dock visibility, clearing notes, and manual update checks.
+Click the macOS menu-bar icon (or right-click the Dock icon) or use the Windows tray menu to open Settings, toggle image collection, or pin notes. Settings is organized into General, Appearance, and Shortcuts—covering Glass, Paper, and Graphite themes, language, global shortcuts, Keep Notes After Quit, launch at login, macOS Dock visibility, clearing notes, and manual update checks.
 
-<p align="center"><img src="../../docs/media/en/settings.webp?v=f31ee8ec996a" width="400" alt="Settings window"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/en/settings.webp" width="400" alt="Settings window"></p>
 
 ## Shortcuts
 
@@ -45,7 +45,7 @@ These are the defaults. Click a shortcut in Settings and press a new combination
 
 ## Privacy
 
-Newly copied images are collected automatically. Text is collected only when you press the shortcut, drop it at the top edge, or type a quick note. Notes and OCR run locally and are never uploaded (manual update checks only query GitHub Releases). Keep up to 30 notes; the oldest is removed when full, and a normal exit clears the current session.
+Newly copied images are collected automatically. Text is collected only when you press the shortcut, drop it at the top edge, or type a quick note. Notes and OCR run locally and are never uploaded (manual update checks only query GitHub Releases). Keep up to 30 notes; the oldest is removed when full. By default a normal exit clears the session, or enable Keep Notes After Quit to restore recent notes locally (removed or cleared notes are not restored).
 
 ## Development & contributing
 

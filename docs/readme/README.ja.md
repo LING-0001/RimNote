@@ -13,13 +13,13 @@
 
 <p align="center"><a href="../../README.md">简体中文</a> · <a href="README.en.md">English</a> · <a href="README.zh-Hant.md">繁體中文</a> · <b>日本語</b> · <a href="README.ko.md">한국어</a> · <a href="README.es.md">Español</a></p>
 
-<p align="center"><a href="../../docs/media/ja/demo.mp4?v=71d8151e4d12"><img src="../../docs/media/ja/drag.webp?v=ed7e9e4ed672" width="840" alt="RimNote の操作デモ：メモを表示し、文字を取り込み、文書にドラッグ"></a></p>
-<p align="center"><sub><a href="../../docs/media/ja/demo.mp4?v=71d8151e4d12">デモを見る</a> · <a href="../../docs/media/ja/demo.gif?v=cc7b0d0c4678">GIF を見る</a> · <a href="https://github.com/LING-0001/RimNote/releases/tag/v1.1.6">v1.1.6</a> · <a href="../../docs/releases/hosting.md">インストール方法</a></sub></p>
+<p align="center"><a href="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/ja/demo.mp4"><img src="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/ja/drag.webp" width="840" alt="RimNote の操作デモ：メモを表示し、文字を取り込み、文書にドラッグ"></a></p>
+<p align="center"><sub><a href="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/ja/demo.mp4">デモを見る</a> · <a href="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/ja/demo.gif">GIF を見る</a> · <a href="https://github.com/LING-0001/RimNote/releases/tag/v1.1.6">v1.1.6</a> · <a href="../../docs/releases/hosting.md">インストール方法</a></sub></p>
 
 ## 使いかた
 
 1. **上端で、少し止まる**<br>
-   画面のいちばん上で 0.5 秒止まるとメモが扇形に下りてきます。下に外すと閉じ、ホイールで切り替えられます。`N` でクイックメモ作成、`Space` で拡大・テキスト編集・オフライン OCR 文字抽出、`F` で独立フローティング付箋（拡大縮小・透過度切替対応）にできます。
+   画面のいちばん上で 0.5 秒止まるとメモが扇形に下りてきます。上端のダイナミックカプセルからマスコットをクリックして固定、扇形 / フラット表示の切替、`+` でのクイック作成ができます。下に外すと閉じ、ホイールで切り替え。`N` でクイックメモ、`Space` で拡大・編集・オフライン OCR 文字抽出、`F` で独立フローティング付箋（端 / 角ドラッグでリサイズ、ピンチや `⌘` / `Ctrl` + ホイールで拡大縮小、透過度切替に対応）にできます。
 2. **テキスト選択や上端ドロップで取り込む**<br>
    コピー可能なテキストを選んで `⌃ ⌥ T`（Windows：`Ctrl + Alt + T`）でメモ化・コピーできるほか、画像・テキスト・ファイルを画面上端へドラッグしても取り込めます。複数ディスプレイ間で共有され、重複は自動整理されます。
 3. **ドラッグやクリックですぐ使う**<br>
@@ -27,9 +27,9 @@
 
 ## メニューと設定
 
-macOS ではメニューバーのアイコンをクリックするか、Dock アイコンを右クリックして設定・自動取り込み・メモの固定を操作できます。Windows ではトレイメニューを使います。設定から外観・言語・ショートカット、ログイン時起動、macOS Dock 表示、メモ消去、手動アップデート確認ができます。
+macOS ではメニューバーのアイコンをクリックするか Dock アイコンを右クリック、Windows ではトレイメニューから設定・自動取り込み・メモの固定を操作できます。設定は「一般 / 外観 / ショートカット」の 3 タブに分かれ、ガラス / ペーパー / グラファイト外観、言語、ショートカット、終了後もメモを保持、ログイン時起動、macOS Dock 表示、メモ消去、手動アップデート確認ができます。
 
-<p align="center"><img src="../../docs/media/ja/settings.webp?v=4224826f91bd" width="400" alt="設定ウインドウ"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/LING-0001/RimNote/6777ebc0d10ee8777cb1c41d5294d3ea50c9f8cd/docs/media/ja/settings.webp" width="400" alt="設定ウインドウ"></p>
 
 ## ショートカット
 
@@ -45,7 +45,7 @@ macOS ではメニューバーのアイコンをクリックするか、Dock ア
 
 ## プライバシー
 
-新しくコピーした画像を自動で取り込みます。テキストはショートカット、上端ドロップ、またはクイックメモ入力時だけ取り込みます。メモと OCR はすべて端末内で処理され、アップロードしません（手動アップデート確認時のみ GitHub Releases を参照します）。最大30件で、上限時は最も古いメモを削除し、通常終了時にセッションを消去します。
+新しくコピーした画像を自動で取り込みます。テキストはショートカット、上端ドロップ、またはクイックメモ入力時だけ取り込みます。メモと OCR はすべて端末内で処理され、アップロードしません（手動アップデート確認時のみ GitHub Releases を参照します）。最大30件で、上限時は最も古いメモを削除します。既定では通常終了時にセッションを消去し、「終了後もメモを保持」を有効にすると直近のメモをローカル復元できます（手動削除・消去分は復元しません）。
 
 ## 開発と貢献
 
